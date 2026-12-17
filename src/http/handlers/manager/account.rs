@@ -1,0 +1,77 @@
+use laravel::auth::Authenticated;
+use laravel::db;
+use laravel::http::{IntoResponse, Request, Response, StatusCode};
+use laravel::prelude::*;
+use laravel::validation::ValidRequest;
+
+use crate::actions::account as account_actions;
+use crate::actions::auth as auth_actions;
+use crate::enums::{AuthGuard, TokenAbility};
+use crate::http::guards::resolve_token_from_request;
+use crate::http::requests::{UpdateManagerProfileInput, UpdatePasswordInput, validated_query};
+use crate::http::resources::{ApiResource, PaginationMeta, SessionResource, serialize_manager};
+use crate::models::{Account, Manager};
+use crate::queries::{SessionQuery, session_query_spec};
+
+pub async fn show_profile(manager: Authenticated<Manager>) -> laravel::Result<Response> {
+    let roles = manager.roles().await?;
+    Ok(ApiResource::make(serialize_manager(&manager, Some(&roles), None, None)).into_response())
+}
+
+pub async fn update_profile(
+    manager: Authenticated<Manager>,
+    Valid(input): Valid<UpdateManagerProfileInput>,
+) -> laravel::Result<Response> {
+    let mut target = (*manager).clone();
+    db::transaction(async |_| {
+        account_actions::update_manager_profile(&mut target, input.name.present().map(String::as_str)).await
+    })
+    .await?;
+
+    let roles = target.roles().await?;
+    Ok(ApiResource::make(serialize_manager(&target, Some(&roles), None, None)).into_response())
+}
+
+pub async fn update_password(
+    manager: Authenticated<Manager>,
+    input: ValidRequest<UpdatePasswordInput>,
+) -> laravel::Result<Response> {
+    let current_token =
+        resolve_token_from_request(input.request(), AuthGuard::Manager, TokenAbility::AccessApi).await?;
+    let mut account = Account::Manager((*manager).clone());
+
+    db::transaction(async |_| {
+        account_actions::change_password(&mut account, input.password.as_str(), current_token.as_ref()).await
+    })
+    .await?;
+
+    Ok((StatusCode::NO_CONTENT, ()).into_response())
+}
+
+pub async fn list_sessions(manager: Authenticated<Manager>, request: Request) -> laravel::Result<Response> {
+    let q = validated_query(&request, &session_query_spec(), |_, _, _| {})?;
+    let current_token = resolve_token_from_request(&request, AuthGuard::Manager, TokenAbility::AccessApi).await?;
+    let current_refresh_id = current_token.and_then(|t| t.refresh_token_id);
+
+    let account = Account::Manager((*manager).clone());
+    let page = SessionQuery::list(&account, &q).await?;
+    let items: Vec<SessionResource> = page
+        .items
+        .iter()
+        .map(|item| SessionResource::from_item(item, current_refresh_id))
+        .collect();
+
+    Ok(ApiResource::collection_paginated(items, PaginationMeta::from_page_meta(page.pagination)).into_response())
+}
+
+pub async fn destroy_session(
+    manager: Authenticated<Manager>,
+    Params(session_id): Params<u64>,
+) -> laravel::Result<Response> {
+    let account = Account::Manager((*manager).clone());
+    let token = SessionQuery::find_or_fail(&account, session_id).await?;
+
+    db::transaction(async |_| auth_actions::revoke_current_session(&account, &token).await).await?;
+
+    Ok((StatusCode::NO_CONTENT, ()).into_response())
+}

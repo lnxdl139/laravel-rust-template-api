@@ -1,53 +1,91 @@
-use crate::actions::users::parse_user_status;
-use crate::exceptions::ApiException;
-use crate::http::requests::UpdateUserRequest;
-use crate::http::resources::UserResponse;
-use crate::models::User;
-use laravel::db::Transaction;
+use laravel::mail;
+use laravel::model::update;
+use laravel::time::Timestamp;
 
-/// Nhận `user: User` từ Route Model Binding và thực thi cập nhật trong transaction.
-pub async fn run(
-    tx: &mut Transaction<'_>,
-    mut user: User,
-    req: UpdateUserRequest,
-) -> Result<UserResponse, ApiException> {
-    if let Some(raw_status) = req.status.as_deref() {
-        user.status = parse_user_status(Some(raw_status))?.to_string();
+use crate::enums::{AuthGuard, QueuePriority, UserStatus};
+use crate::events::{UserLoggedOutEverywhereEvent, UserPasswordChangedEvent};
+use crate::lang::Locale;
+use crate::mail::VerifyEmailMail;
+use crate::models::{Account, User};
+use crate::rules::normalize_email;
+
+#[derive(Debug, Default)]
+pub struct UpdateUserInput {
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub password: Option<String>,
+    pub status: Option<UserStatus>,
+}
+
+pub async fn run(user: &mut User, input: UpdateUserInput, locale: Locale) -> laravel::Result<()> {
+    let new_name = input.name.unwrap_or_else(|| user.name.clone());
+    let next_email = input
+        .email
+        .map(|e| normalize_email(&e))
+        .unwrap_or_else(|| user.email.clone());
+    let email_changed = next_email != user.email;
+    let new_status = input.status.unwrap_or(user.status);
+    let suspended = new_status != user.status && new_status == UserStatus::Suspended;
+    let password_changed = input.password.is_some();
+
+    let next_verified_at = if email_changed {
+        None::<Timestamp>
+    } else {
+        user.email_verified_at
+    };
+
+    if let Some(new_password) = input.password.as_deref() {
+        update!(user {
+            name: new_name,
+            email: next_email,
+            email_verified_at: next_verified_at,
+            password: new_password,
+            status: new_status,
+        })
+        .await?;
+    } else {
+        update!(user {
+            name: new_name,
+            email: next_email,
+            email_verified_at: next_verified_at,
+            status: new_status,
+        })
+        .await?;
     }
 
-    if let Some(name) = req.name {
-        if name.trim().is_empty() {
-            return Err(ApiException::bad_request(
-                "invalid_user_name",
-                "Tên người dùng không được để trống",
-            ));
+    if email_changed {
+        let (verification_url, expire_minutes) = VerifyEmailMail::build_url(user.id, &user.email)?;
+        mail::to(&*user)
+            .queue(VerifyEmailMail {
+                locale,
+                verification_url,
+                expire_minutes,
+            })
+            .on_queue(QueuePriority::Default.as_str())
+            .await?;
+    }
+
+    if password_changed || suspended {
+        Account::User(user.clone()).revoke_all_tokens().await?;
+    }
+
+    if password_changed {
+        UserPasswordChangedEvent {
+            guard: AuthGuard::User,
+            account_id: user.id,
         }
-        user.name = name;
+        .dispatch()
+        .await?;
     }
 
-    if let Some(email) = req.email {
-        if email.trim().is_empty() {
-            return Err(ApiException::bad_request(
-                "invalid_user_email",
-                "Email không được để trống",
-            ));
+    if suspended {
+        UserLoggedOutEverywhereEvent {
+            guard: AuthGuard::User,
+            account_id: user.id,
         }
-        // Query kiểm tra email mới không trùng user khác trong `tx`
-        user.email = email;
+        .dispatch()
+        .await?;
     }
 
-    if let Some(new_password) = req.password {
-        if new_password.is_empty() {
-            return Err(ApiException::bad_request(
-                "invalid_user_password",
-                "Mật khẩu mới không được để trống",
-            ));
-        }
-        // Hash `new_password` trước khi lưu
-    }
-
-    // Lưu cập nhật `user` xuống DB trong `tx`
-    let _ = tx;
-
-    Ok(UserResponse::from(user))
+    Ok(())
 }

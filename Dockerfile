@@ -1,4 +1,3 @@
-
 # Stage 1: Build
 FROM rust:1.99-bookworm AS builder
 
@@ -10,6 +9,8 @@ COPY Cargo.toml Cargo.lock ./
 # Copy application source and required resources
 COPY src ./src
 COPY database ./database
+COPY resources ./resources
+COPY public ./public
 
 # Build release binary
 RUN cargo build --release
@@ -25,7 +26,10 @@ RUN apt-get update \
 
 WORKDIR /app
 
+# Copy binary và các thư mục runtime bắt buộc
 COPY --from=builder /app/target/release/laravel-rust-template-api ./server
+COPY --from=builder /app/resources ./resources
+COPY --from=builder /app/public ./public
 
 ENV APP_ENV=production \
     APP_DEBUG=false \

@@ -10,13 +10,29 @@ publish = false
 name = "app"
 
 [dependencies]
+axum = "0.8"
+base64 = "0.23"
+hex = "0.4"
+hmac = "0.13"
 laravel-rust = { version = "0.3", features = ["database-postgres", "redis", "sqs"] }
 mimalloc = "0.1"
+rand = "0.9"
+regex = "1"
+ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha1 = "0.11"
+sha2 = "0.11"
+subtle = "2.6"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"
+url = "2.5"
+utoipa = { version = "6.0.0", features = ["macros", "yaml", "chrono", "uuid"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]

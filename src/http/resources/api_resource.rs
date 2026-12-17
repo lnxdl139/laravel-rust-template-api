@@ -1,24 +1,97 @@
 use laravel::http::{IntoResponse, Json, Response, StatusCode};
+use laravel::time::Timestamp;
 use serde::Serialize;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
+
+use crate::enums::PaginationType;
+use crate::queries::PageMeta;
+
+pub fn format_timestamp(ts: Timestamp) -> String {
+    let secs = ts.as_second();
+    let micros = (ts.subsec_nanosecond() / 1_000).clamp(0, 999_999);
+    let dt = Timestamp::from_second(secs)
+        .unwrap_or(ts)
+        .to_zoned_datetime(laravel::time::tz::TimeZone::UTC);
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:06}Z",
+        dt.year(),
+        dt.month(),
+        dt.day(),
+        dt.hour(),
+        dt.minute(),
+        dt.second(),
+        micros
+    )
+}
+
+pub fn format_opt_timestamp(ts: Option<Timestamp>) -> Option<String> {
+    ts.map(format_timestamp)
+}
 
 #[derive(Debug, Clone, Serialize)]
-pub struct PaginationMeta {
-    pub current_page: u64,
-    pub per_page: u64,
-    pub total: u64,
-    pub last_page: u64,
+#[serde(untagged)]
+pub enum PaginationMeta {
+    Page {
+        #[serde(rename = "type")]
+        kind: PaginationType,
+        current_page: u64,
+        last_page: u64,
+        per_page: u64,
+        total: u64,
+    },
+    Cursor {
+        #[serde(rename = "type")]
+        kind: PaginationType,
+        per_page: u64,
+        next_cursor: Option<String>,
+        prev_cursor: Option<String>,
+    },
+    Simple {
+        #[serde(rename = "type")]
+        kind: PaginationType,
+        current_page: u64,
+        per_page: u64,
+        has_more: bool,
+    },
 }
 
 impl PaginationMeta {
     pub fn from_total(page: u64, per_page: u64, total: u64) -> Self {
         let safe_per_page = per_page.clamp(1, 100);
         let safe_page = page.max(1);
-        Self {
+        Self::Page {
+            kind: PaginationType::Page,
             current_page: safe_page,
+            last_page: total.div_ceil(safe_per_page).max(1),
             per_page: safe_per_page,
             total,
-            last_page: total.div_ceil(safe_per_page).max(1),
+        }
+    }
+
+    pub fn from_page_meta(meta: PageMeta) -> Self {
+        match meta {
+            PageMeta::Page {
+                current_page,
+                last_page,
+                per_page,
+                total,
+            } => Self::Page {
+                kind: PaginationType::Page,
+                current_page,
+                last_page,
+                per_page,
+                total,
+            },
+            PageMeta::Cursor {
+                per_page,
+                next_cursor,
+                prev_cursor,
+            } => Self::Cursor {
+                kind: PaginationType::Cursor,
+                per_page,
+                next_cursor,
+                prev_cursor,
+            },
         }
     }
 }
@@ -60,11 +133,7 @@ impl<T: Serialize> ApiResource<T> {
             map.insert(k.into(), v);
         }
 
-        self.meta = if map.is_empty() {
-            None
-        } else {
-            Some(Value::Object(map))
-        };
+        self.meta = if map.is_empty() { None } else { Some(Value::Object(map)) };
         self
     }
 }
@@ -82,5 +151,11 @@ impl<T: Serialize> ApiResource<Vec<T>> {
 impl<T: Serialize> IntoResponse for ApiResource<T> {
     fn into_response(self) -> Response {
         (self.status, Json(self)).into_response()
+    }
+}
+
+pub trait IntoApiResource: Serialize + Sized {
+    fn into_resource(self) -> ApiResource<Self> {
+        ApiResource::make(self)
     }
 }

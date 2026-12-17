@@ -1,20 +1,23 @@
-use crate::exceptions::ApiException;
-use crate::http::resources::DeleteUserResponse;
-use crate::models::User;
-use laravel::db::Transaction;
+use laravel::model::update;
 
-/// Nhận `user: User` từ Route Model Binding; revokes tokens/sessions và dispatch logout event trong transaction.
-pub async fn run(tx: &mut Transaction<'_>, user: User) -> Result<DeleteUserResponse, ApiException> {
-    let user_id = user.id;
+use crate::enums::AuthGuard;
+use crate::events::UserLoggedOutEverywhereEvent;
+use crate::models::{Account, User};
 
-    // Trong `tx`:
-    // 1. Query xóa toàn bộ sessions của user: `DELETE FROM sessions WHERE user_id = ?`
-    // 2. Xóa / soft-delete `user`
-    // 3. Dispatch event đăng xuất toàn bộ (chạy sau khi transaction commit)
-    let _ = tx;
+pub async fn run(user: &mut User) -> laravel::Result<()> {
+    let account = Account::User(user.clone());
+    account.revoke_all_tokens().await?;
+    account.delete_passkeys().await?;
 
-    Ok(DeleteUserResponse {
-        deleted: true,
-        user_id,
-    })
+    let now = laravel::now().timestamp();
+    update!(user { deleted_at: Some(now) }).await?;
+
+    UserLoggedOutEverywhereEvent {
+        guard: AuthGuard::User,
+        account_id: user.id,
+    }
+    .dispatch()
+    .await?;
+
+    Ok(())
 }
