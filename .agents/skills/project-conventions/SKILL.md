@@ -1,8 +1,11 @@
-# Laravel for Rust Template — Conventions & Best Practices
-
-This document establishes the coding conventions, patterns, and architectural decisions used in this template. All contributors should follow these guidelines to maintain consistency.
-
 ---
+name: project-conventions
+description: Project-specific conventions and best practices for the Laravel for Rust template. Use this when writing, reviewing, or refactoring code in this codebase to ensure consistent patterns, architecture, and style.
+---
+
+# Project Conventions & Best Practices
+
+Apply these conventions when writing, reviewing, or refactoring code in this codebase.
 
 ## Project Structure
 
@@ -33,8 +36,6 @@ src/
 ├── data.rs                   # Internal data transfer structs
 └── exceptions/               # Exception types & rendering
 ```
-
----
 
 ## Handler Conventions
 
@@ -73,19 +74,19 @@ api/
 - Use `Query<T>` for query string parsing
 
 ```rust
-// ✓ Correct: ValidRequest as last argument
+// Correct: ValidRequest as last argument
 pub async fn update_profile(
     user: Authenticated<User>,
     input: ValidRequest<UpdateUserProfileInput>,
 ) -> laravel::Result<Response>
 
-// ✓ Correct: Valid only (no request needed)
+// Correct: Valid only (no request needed)
 pub async fn confirm_totp(
     user: Authenticated<User>,
     input: Valid<ConfirmTotpInput>,
 ) -> laravel::Result<Response>
 
-// ✗ Wrong: Request + Valid together (both read body)
+// Wrong: Request + Valid together (both read body)
 pub async fn bad_handler(
     request: Request,
     input: Valid<Input>,
@@ -132,8 +133,6 @@ All API responses use `ApiResource<T>` for consistent envelopes:
 | Not Found | 404 | `ApiException::not_found(...)` |
 | Conflict | 409 | `ApiException::conflict(...)` |
 | Too Many Requests | 429 | Automatic via throttle middleware |
-
----
 
 ## Request Validation Conventions
 
@@ -204,8 +203,6 @@ impl ValidatesRequest for UpdateUserProfileInput {
 }
 ```
 
----
-
 ## Response Resource Conventions
 
 ### 1. Resource Structs
@@ -251,7 +248,6 @@ pub fn serialize_user(user: &User, query: Option<&ValidatedQuery>) -> Value {
 
     map.insert("id".into(), json!(user.id));
     if keep("email") { map.insert("email".into(), json!(user.email)); }
-    // ...
     Value::Object(map)
 }
 ```
@@ -264,8 +260,6 @@ Use `PaginationMeta` enum (Page / Cursor / Simple):
 let pagination = PaginationMeta::from_total(page, per_page, total);
 ApiResource::collection_paginated(items, pagination)
 ```
-
----
 
 ## Query & Filtering Conventions
 
@@ -310,8 +304,6 @@ pub async fn index(
 }
 ```
 
----
-
 ## Testing Conventions
 
 ### 1. Test Organization
@@ -352,7 +344,6 @@ async fn user_can_register(app: Application) {
             "data": { "name": "Ada", "email": "ada@example.com" }
         }));
 
-    // Verify database state
     let user = User::query()
         .filter(User::email.eq("ada@example.com"))
         .first()
@@ -399,8 +390,6 @@ async fn registration_queues_welcome_email(app: Application) {
 }
 ```
 
----
-
 ## Error Handling Conventions
 
 ### 1. ApiException
@@ -444,8 +433,6 @@ Automatic via `Valid<T>` — returns 422 with:
 }
 ```
 
----
-
 ## Database & Model Conventions
 
 ### 1. Model Definition
@@ -464,7 +451,6 @@ pub struct User {
     pub status: UserStatus,
     #[serde(skip)]
     pub two_factor_secret: Option<Encrypted<String>>,
-    // ...
 }
 ```
 
@@ -479,7 +465,6 @@ impl User {
             email: faker.unique().email(),
             password: PasswordHash::make("password").await.unwrap(),
             status: UserStatus::Active,
-            // ...
         }
     }
 }
@@ -499,8 +484,6 @@ impl User {
 }
 ```
 
----
-
 ## Middleware Conventions
 
 ### 1. Throttle Middleware
@@ -512,7 +495,6 @@ Use dedicated throttle functions per endpoint group:
 pub async fn throttle_api(request: Request, next: Next) -> Result<Response>
 pub async fn throttle_auth(request: Request, next: Next) -> Result<Response>
 pub async fn throttle_otp(request: Request, next: Next) -> Result<Response>
-// ...
 ```
 
 ### 2. Route Grouping
@@ -528,8 +510,6 @@ route
     });
 ```
 
----
-
 ## Security Conventions
 
 1. **Never log sensitive data** (passwords, tokens, recovery codes)
@@ -541,8 +521,6 @@ route
 7. **Use signed links** for email verification / password reset (`SignedLink`)
 8. **Consume replay codes** for TOTP/email OTP via cache
 
----
-
 ## Frontend (Inertia + React + TypeScript) Conventions
 
 - Pages in `resources/js/pages/{Domain}/*.tsx`
@@ -550,8 +528,6 @@ route
 - Types in `resources/js/types/`
 - Use `laravel-vite-plugin` for asset building
 - Form handling via `useForm` hook (Inertia React)
-
----
 
 ## CI/CD Checklist
 

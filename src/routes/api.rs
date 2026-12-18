@@ -2,7 +2,7 @@ use laravel::auth::Authenticate;
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::guards::{UserApiGuard, UserRefreshGuard};
+use crate::auth::guards::{UserApiGuard, UserRefreshGuard};
 use crate::http::handlers::api::{account, auth, mfa, passkeys};
 use crate::http::handlers::health;
 use crate::http::middleware::{
@@ -12,8 +12,8 @@ use crate::http::middleware::{
 
 pub fn routes(route: &mut Router) {
     // Thêm docs vào API routes để tránh hoàn toàn Inertia fallback
-    route.get("/docs", crate::http::docs::serve_scalar_ui);
-    route.get("/docs/openapi.json", crate::http::docs::serve_openapi);
+    route.get("/docs", crate::docs::serve_scalar_ui);
+    route.get("/docs/openapi.json", crate::docs::serve_openapi);
 
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
     route.get("/health", health::show);

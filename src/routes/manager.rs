@@ -1,7 +1,7 @@
 use laravel::auth::Authenticate;
 use laravel::prelude::*;
 
-use crate::http::guards::{ManagerApiGuard, ManagerRefreshGuard, RequireManagerRole};
+use crate::auth::guards::{ManagerApiGuard, ManagerRefreshGuard, RequireManagerRole};
 use crate::http::handlers::manager::{account, auth, managers, mfa, users};
 use crate::http::middleware::{
     throttle_auth, throttle_auth_account, throttle_mfa_account, throttle_otp, throttle_password_confirm,
