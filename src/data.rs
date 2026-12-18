@@ -1,6 +1,7 @@
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use utoipa::ToSchema;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TokenPairData {
@@ -29,7 +30,7 @@ pub struct MfaLoginResultData {
     pub device_token: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct MfaStatusData {
     pub enabled: bool,
     pub methods: Vec<String>,
@@ -41,7 +42,7 @@ pub struct MfaStatusData {
     pub trusted_devices_count: u64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct TotpSetupData {
     pub secret: String,
     pub otpauth_url: String,
@@ -53,7 +54,7 @@ pub struct RecoveryCodesData {
     pub codes: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct RecoveryCodeStatusData {
     pub remaining: usize,
 }

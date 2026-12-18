@@ -22,10 +22,32 @@ fn api_err(err: ApiException) -> laravel::Error {
     laravel::Error::new(err.status, err)
 }
 
+/// Get the authenticated user's profile.
+#[utoipa::path(
+    get,
+    path = "/api/account/profile",
+    responses(
+        (status = 200, description = "User profile", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn show_profile(user: Authenticated<User>) -> laravel::Result<Response> {
     Ok(ApiResource::make(serialize_user(&user, true, None)).into_response())
 }
 
+/// Update the authenticated user's profile (name and/or email).
+#[utoipa::path(
+    put,
+    path = "/api/account/profile",
+    request_body = crate::http::requests::UpdateUserProfileInput,
+    responses(
+        (status = 200, description = "Updated user profile", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 422, description = "Validation failed", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn update_profile(
     user: Authenticated<User>,
     input: ValidRequest<UpdateUserProfileInput>,
@@ -47,6 +69,17 @@ pub async fn update_profile(
     Ok(ApiResource::make(serialize_user(&target, true, None)).into_response())
 }
 
+/// Delete the authenticated user's own account.
+#[utoipa::path(
+    delete,
+    path = "/api/account",
+    request_body = crate::http::requests::ConfirmPasswordInput,
+    responses(
+        (status = 204, description = "Account deleted"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn destroy_account(
     user: Authenticated<User>,
     Valid(_input): Valid<ConfirmPasswordInput>,
@@ -56,6 +89,22 @@ pub async fn destroy_account(
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Confirm email change using a signed link.
+#[utoipa::path(
+    get,
+    path = "/api/account/email/confirm",
+    params(
+        ("id" = i64, Query, description = "User ID"),
+        ("hash" = String, Query, description = "Verification hash"),
+        ("expires" = i64, Query, description = "Expiration timestamp"),
+        ("signature" = String, Query, description = "Signature"),
+    ),
+    responses(
+        (status = 204, description = "Email change confirmed"),
+        (status = 400, description = "Invalid or expired link", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn confirm_email_change(Valid(input): Valid<ConfirmEmailChangeInput>) -> laravel::Result<Response> {
     let cfg = laravel::config();
     let key = cfg.app.key.as_deref().unwrap_or("");
@@ -91,6 +140,16 @@ pub async fn confirm_email_change(Valid(input): Valid<ConfirmEmailChangeInput>) 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Cancel a pending email change request.
+#[utoipa::path(
+    post,
+    path = "/api/account/email/cancel",
+    responses(
+        (status = 204, description = "Email change cancelled"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn cancel_email_change(user: Authenticated<User>) -> laravel::Result<Response> {
     let mut target = (*user).clone();
     db::transaction(async |_| account_actions::cancel_email_change(&mut target).await.map_err(api_err)).await?;
@@ -98,6 +157,18 @@ pub async fn cancel_email_change(user: Authenticated<User>) -> laravel::Result<R
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Update the authenticated user's password.
+#[utoipa::path(
+    put,
+    path = "/api/account/password",
+    request_body = crate::http::requests::UpdatePasswordInput,
+    responses(
+        (status = 204, description = "Password updated"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 422, description = "Validation failed", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn update_password(
     user: Authenticated<User>,
     input: ValidRequest<UpdatePasswordInput>,
@@ -113,6 +184,20 @@ pub async fn update_password(
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// List active sessions for the authenticated user.
+#[utoipa::path(
+    get,
+    path = "/api/account/sessions",
+    params(
+        ("page" = Option<u64>, Query, description = "Page number"),
+        ("per_page" = Option<u64>, Query, description = "Items per page"),
+    ),
+    responses(
+        (status = 200, description = "Paginated list of sessions", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn list_sessions(user: Authenticated<User>, request: Request) -> laravel::Result<Response> {
     let q = validated_query(&request, &session_query_spec(), |_, _, _| {})?;
     let current_token = resolve_token_from_request(&request, AuthGuard::User, TokenAbility::AccessApi).await?;
@@ -129,6 +214,20 @@ pub async fn list_sessions(user: Authenticated<User>, request: Request) -> larav
     Ok(ApiResource::collection_paginated(items, PaginationMeta::from_page_meta(page.pagination)).into_response())
 }
 
+/// Revoke a specific session by ID.
+#[utoipa::path(
+    delete,
+    path = "/api/account/sessions/{session_id}",
+    params(
+        ("session_id" = u64, Path, description = "Session ID"),
+    ),
+    responses(
+        (status = 204, description = "Session revoked"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 404, description = "Session not found", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn destroy_session(user: Authenticated<User>, Params(session_id): Params<u64>) -> laravel::Result<Response> {
     let account = Account::User((*user).clone());
     let token = SessionQuery::find_or_fail(&account, session_id).await?;

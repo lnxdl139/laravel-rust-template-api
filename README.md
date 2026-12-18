@@ -1,33 +1,96 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+<p align="center">
+  <h1 align="center">Laravel for Rust Template API</h1>
+  <p align="center">A robust, full-stack template API built with Laravel for Rust, Axum, Inertia, React, TypeScript, and Tailwind CSS.</p>
+</p>
 
-## About Laravel
+---
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+## About The Project
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+This is a full-stack template application powered by **Laravel for Rust**, featuring:
+- **Comprehensive API & Management endpoints** (Auth, MFA via TOTP/Email OTP/Passkeys, Account Management, User & Manager CRUD, Sessions, Trusted Devices).
+- **Auto-generated OpenAPI 3.1 & Scalar Documentation** (`/api/docs`).
+- **Modern Frontend** using Inertia v3, React, TypeScript, and Tailwind CSS.
+- **Robust Testing Suite** with HTTP feature tests and subsystem fakes.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Project Structure
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+- `src/app.rs` — Application configuration, migrations, auth, routing, and middleware.
+- `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`).
+- `src/http/handlers/` — Resource-oriented request handlers organized by domain (`api/`, `manager/`).
+- `src/models/` — Database models and factories.
+- `database/migrations/` — SQL migrations.
+- `resources/js/pages/` — Inertia React page components.
+- `tests/` — Feature and unit tests (`#[laravel::test]`).
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Getting Started
 
-## Security Vulnerabilities
+### Prerequisites
 
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+- Rust (latest stable)
+- Node.js & npm (for frontend assets)
+- PostgreSQL (or SQLite/MySQL configured in `.env`)
+- `laravel` CLI or `cargo run`
+
+### Installation & Running
+
+1. **Clone the repository**:
+   ```bash
+   git clone <repository-url>
+   cd laravel-rust-template-api
+   ```
+
+2. **Configure environment**:
+   Copy `.env.example` to `.env` and configure your database credentials.
+
+3. **Run migrations**:
+   ```bash
+   laravel migrate
+   # or cargo run -- migrate
+   ```
+
+4. **Build frontend assets**:
+   ```bash
+   npm install
+   npm run build
+   ```
+
+5. **Start the application**:
+   ```bash
+   cargo run
+   ```
+
+---
+
+## API Documentation & Scalar UI
+
+Once the application is running, you can access the interactive API documentation powered by **Scalar** at:
+- **Scalar UI**: `http://localhost:8000/api/docs`
+- **OpenAPI JSON Spec**: `http://localhost:8000/api/docs/openapi.json`
+
+---
+
+## Testing & Quality Assurance
+
+- **Run Rust tests**:
+  ```bash
+  cargo test
+  ```
+- **Lint Rust code (Clippy)**:
+  ```bash
+  cargo clippy --all-targets
+  ```
+- **Frontend Typecheck & Lint**:
+  ```bash
+  npm run types:check
+  npm run check
+  ```
+
+---
 
 ## License
 

@@ -1,4 +1,5 @@
 use serde::Serialize;
+use utoipa::ToSchema;
 
 use crate::data::{
     MfaChallenge, MfaLoginResultData, MfaStatusData, RecoveryCodeStatusData, RecoveryCodesData, TokenPairData,
@@ -8,7 +9,7 @@ use crate::http::resources::api_resource::{format_opt_timestamp, format_timestam
 use crate::models::{Passkey, TrustedDevice};
 use crate::queries::{SessionItem, ValidatedQuery};
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct TokenResource {
     pub mfa_required: bool,
     pub access_token: String,
@@ -40,7 +41,7 @@ impl TokenResource {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct MfaChallengeResource {
     pub mfa_required: bool,
     pub challenge_token: String,
@@ -59,7 +60,7 @@ impl From<&MfaChallenge> for MfaChallengeResource {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct SessionResource {
     pub id: u64,
     pub device_name: String,
@@ -90,7 +91,7 @@ pub type MfaStatusResource = MfaStatusData;
 pub type TotpSetupResource = TotpSetupData;
 pub type RecoveryCodeStatusResource = RecoveryCodeStatusData;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct RecoveryCodesResource {
     pub recovery_codes: Vec<String>,
     pub remaining: usize,
@@ -106,7 +107,7 @@ impl From<RecoveryCodesData> for RecoveryCodesResource {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct PasskeyOptionsResource {
     pub options: serde_json::Value,
     #[serde(skip_serializing_if = "Option::is_none")]

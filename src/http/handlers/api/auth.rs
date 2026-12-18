@@ -20,6 +20,19 @@ fn api_err(err: ApiException) -> laravel::Error {
     laravel::Error::new(err.status, err)
 }
 
+/// Register a new user account.
+#[utoipa::path(
+    post,
+    path = "/api/auth/register",
+    request_body = crate::http::requests::RegisterInput,
+    responses(
+        (status = 201, description = "User registered; token pair returned", body = crate::http::resources::TokenResource),
+        (status = 409, description = "Email already in use", body = crate::docs::ErrorEnvelope),
+        (status = 422, description = "Validation failed", body = crate::docs::ErrorEnvelope),
+        (status = 500, description = "Internal server error", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn register(input: ValidRequest<RegisterInput>) -> laravel::Result<Response> {
     let request = input.request();
     let locale = set_locale::resolve_from_request(request);
@@ -45,6 +58,21 @@ pub async fn register(input: ValidRequest<RegisterInput>) -> laravel::Result<Res
     Ok(ApiResource::created(TokenResource::from_pair(&tokens)).into_response())
 }
 
+/// Authenticate a user with email and password.
+#[utoipa::path(
+    post,
+    path = "/api/auth/login",
+    request_body = crate::http::requests::LoginInput,
+    responses(
+        (status = 200, description = "Token pair returned, or MFA challenge if required", content(
+            (crate::http::resources::TokenResource = "application/json"),
+            (crate::http::resources::MfaChallengeResource = "application/json"),
+        )),
+        (status = 401, description = "Invalid credentials", body = crate::docs::ErrorEnvelope),
+        (status = 500, description = "Internal server error", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn login(input: ValidRequest<LoginInput>) -> laravel::Result<Response> {
     let request = input.request();
     let device_name = resolve_device_name(input.device_name.as_deref(), request.header("user-agent"));
@@ -73,6 +101,17 @@ pub async fn login(input: ValidRequest<LoginInput>) -> laravel::Result<Response>
     }
 }
 
+/// Refresh access and refresh tokens.
+#[utoipa::path(
+    post,
+    path = "/api/auth/refresh",
+    responses(
+        (status = 200, description = "Fresh token pair", body = crate::http::resources::TokenResource),
+        (status = 401, description = "Invalid refresh token", body = crate::docs::ErrorEnvelope),
+        (status = 500, description = "Internal server error", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn refresh(request: Request) -> laravel::Result<Response> {
     let token = resolve_token_from_request(&request, AuthGuard::User, TokenAbility::RefreshToken)
         .await?
@@ -91,6 +130,16 @@ pub async fn refresh(request: Request) -> laravel::Result<Response> {
     Ok(ApiResource::make(TokenResource::from_pair(&pair)).into_response())
 }
 
+/// Logout the current user (revoke current session).
+#[utoipa::path(
+    post,
+    path = "/api/auth/logout",
+    responses(
+        (status = 204, description = "Logged out successfully"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn logout(user: Authenticated<User>, request: Request) -> laravel::Result<Response> {
     if let Some(token) = resolve_token_from_request(&request, AuthGuard::User, TokenAbility::AccessApi).await? {
         let account = Account::User((*user).clone());
@@ -100,6 +149,16 @@ pub async fn logout(user: Authenticated<User>, request: Request) -> laravel::Res
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Logout the current user from all devices (revoke all sessions).
+#[utoipa::path(
+    post,
+    path = "/api/auth/logout-all",
+    responses(
+        (status = 204, description = "Logged out from all devices"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn logout_all(user: Authenticated<User>) -> laravel::Result<Response> {
     let account = Account::User((*user).clone());
     db::transaction(async |_| auth_actions::logout_everywhere(&account).await).await?;
@@ -107,6 +166,22 @@ pub async fn logout_all(user: Authenticated<User>) -> laravel::Result<Response> 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Verify user's email address using a signed link.
+#[utoipa::path(
+    get,
+    path = "/api/auth/email/verify",
+    params(
+        ("id" = i64, Query, description = "User ID"),
+        ("hash" = String, Query, description = "Verification hash"),
+        ("expires" = i64, Query, description = "Expiration timestamp"),
+        ("signature" = String, Query, description = "Signature"),
+    ),
+    responses(
+        (status = 204, description = "Email verified successfully"),
+        (status = 400, description = "Invalid or expired verification link", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn verify_email(Valid(input): Valid<VerifyEmailInput>) -> laravel::Result<Response> {
     let cfg = laravel::config();
     let key = cfg.app.key.as_deref().unwrap_or("");
@@ -140,6 +215,16 @@ pub async fn verify_email(Valid(input): Valid<VerifyEmailInput>) -> laravel::Res
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Resend email verification link to the authenticated user.
+#[utoipa::path(
+    post,
+    path = "/api/auth/email/resend",
+    responses(
+        (status = 202, description = "Verification email sent"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn resend_verification(user: Authenticated<User>, request: Request) -> laravel::Result<Response> {
     let locale = set_locale::resolve_from_request(&request);
     auth_actions::resend_verification_email(&user, locale)
@@ -149,12 +234,34 @@ pub async fn resend_verification(user: Authenticated<User>, request: Request) ->
     Ok((StatusCode::ACCEPTED, ()).into_response())
 }
 
+/// Request a password reset link for the given email.
+#[utoipa::path(
+    post,
+    path = "/api/auth/password/forgot",
+    request_body = crate::http::requests::ForgotPasswordInput,
+    responses(
+        (status = 202, description = "Password reset email sent"),
+        (status = 422, description = "Validation failed", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn forgot_password(input: ValidRequest<ForgotPasswordInput>) -> laravel::Result<Response> {
     let locale = set_locale::resolve_from_request(input.request());
     auth_actions::send_password_reset_link(AuthGuard::User, &input.email, locale).await?;
     Ok((StatusCode::ACCEPTED, ()).into_response())
 }
 
+/// Reset user password using a token (from the email link).
+#[utoipa::path(
+    post,
+    path = "/api/auth/password/reset",
+    request_body = crate::http::requests::ResetPasswordInput,
+    responses(
+        (status = 204, description = "Password reset successfully"),
+        (status = 400, description = "Invalid or expired reset token", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn reset_password(Valid(input): Valid<ResetPasswordInput>) -> laravel::Result<Response> {
     db::transaction(async |_| {
         auth_actions::reset_password(AuthGuard::User, &input.email, &input.token, input.password.as_str())

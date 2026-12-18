@@ -37,6 +37,24 @@ fn parse_roles(raw: &[String]) -> Vec<ManagerRole> {
         .collect()
 }
 
+/// List managers (manager only).
+#[utoipa::path(
+    get,
+    path = "/api/manager/managers",
+    params(
+        ("page" = Option<u64>, Query, description = "Page number"),
+        ("per_page" = Option<u64>, Query, description = "Items per page"),
+        ("trashed" = Option<String>, Query, description = "Filter by trashed state (with, only, without)"),
+        ("roles" = Option<Vec<String>>, Query, description = "Filter by role (super_manager, manager)"),
+        ("includes" = Option<String>, Query, description = "Comma-separated fields to include (roles, rolesCount)"),
+    ),
+    responses(
+        (status = 200, description = "Paginated list of managers", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 403, description = "Forbidden", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn index(actor: Authenticated<Manager>, request: Request) -> laravel::Result<Response> {
     if !ManagerPolicy::view_any(&actor).await? {
         return Err(forbidden());
@@ -53,6 +71,23 @@ pub async fn index(actor: Authenticated<Manager>, request: Request) -> laravel::
     Ok(ApiResource::collection_paginated(items, PaginationMeta::from_page_meta(page.pagination)).into_response())
 }
 
+/// Get a specific manager by ID (manager only).
+#[utoipa::path(
+    get,
+    path = "/api/manager/managers/{manager_id}",
+    params(
+        ("manager_id" = u64, Path, description = "Manager ID"),
+        ("trashed" = Option<String>, Query, description = "Filter by trashed state (with, only, without)"),
+        ("includes" = Option<String>, Query, description = "Comma-separated fields to include (roles, rolesCount)"),
+    ),
+    responses(
+        (status = 200, description = "Manager details", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 403, description = "Forbidden", body = crate::docs::ErrorEnvelope),
+        (status = 404, description = "Manager not found", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn show(
     actor: Authenticated<Manager>,
     Params(manager_id): Params<u64>,
@@ -83,6 +118,19 @@ pub async fn show(
     Ok(ApiResource::make(serialize_manager(&target, roles.as_deref(), count, Some(&q))).into_response())
 }
 
+/// Create a new manager (manager only).
+#[utoipa::path(
+    post,
+    path = "/api/manager/managers",
+    request_body = crate::http::requests::StoreManagerInput,
+    responses(
+        (status = 201, description = "Manager created", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 403, description = "Forbidden", body = crate::docs::ErrorEnvelope),
+        (status = 422, description = "Validation failed", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn store(actor: Authenticated<Manager>, input: ValidRequest<StoreManagerInput>) -> laravel::Result<Response> {
     if !ManagerPolicy::create(&actor).await? {
         return Err(forbidden());
@@ -100,6 +148,23 @@ pub async fn store(actor: Authenticated<Manager>, input: ValidRequest<StoreManag
     Ok(ApiResource::created(serialize_manager(&manager, Some(&loaded_roles), None, None)).into_response())
 }
 
+/// Update a manager (manager only).
+#[utoipa::path(
+    put,
+    path = "/api/manager/managers/{manager_id}",
+    params(
+        ("manager_id" = u64, Path, description = "Manager ID"),
+    ),
+    request_body = crate::http::requests::UpdateManagerInput,
+    responses(
+        (status = 200, description = "Manager updated", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 403, description = "Forbidden", body = crate::docs::ErrorEnvelope),
+        (status = 404, description = "Manager not found", body = crate::docs::ErrorEnvelope),
+        (status = 422, description = "Validation failed", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn update(
     actor: Authenticated<Manager>,
     Params(manager_id): Params<u64>,
@@ -147,6 +212,21 @@ pub async fn update(
     Ok(ApiResource::make(serialize_manager(&target, Some(&loaded_roles), None, None)).into_response())
 }
 
+/// Delete a manager (manager only).
+#[utoipa::path(
+    delete,
+    path = "/api/manager/managers/{manager_id}",
+    params(
+        ("manager_id" = u64, Path, description = "Manager ID"),
+    ),
+    responses(
+        (status = 204, description = "Manager deleted"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 403, description = "Forbidden", body = crate::docs::ErrorEnvelope),
+        (status = 404, description = "Manager not found", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn destroy(actor: Authenticated<Manager>, Params(manager_id): Params<u64>) -> laravel::Result<Response> {
     let mut target = ManagerQuery::find_or_fail(manager_id, TrashedMode::ActiveOnly).await?;
 

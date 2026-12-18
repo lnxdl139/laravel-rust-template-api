@@ -1,11 +1,12 @@
 use serde::Serialize;
 use serde_json::{Map, Value};
+use utoipa::ToSchema;
 
 use crate::http::resources::api_resource::format_opt_timestamp;
 use crate::models::{Manager, Role, User};
 use crate::queries::ValidatedQuery;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct RoleResource {
     pub id: u64,
     #[serde(skip_serializing_if = "Option::is_none")]

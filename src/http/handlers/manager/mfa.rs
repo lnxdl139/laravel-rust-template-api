@@ -24,6 +24,17 @@ fn api_err(err: ApiException) -> laravel::Error {
     laravel::Error::new(err.status, err)
 }
 
+/// Send email OTP code for manager MFA challenge.
+#[utoipa::path(
+    post,
+    path = "/api/manager/mfa/email/send",
+    request_body = crate::http::requests::MfaChallengeInput,
+    responses(
+        (status = 202, description = "Email OTP sent"),
+        (status = 400, description = "Invalid challenge token", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn send_email_code(input: ValidRequest<MfaChallengeInput>) -> laravel::Result<Response> {
     let locale = set_locale::resolve_from_request(input.request());
     let (challenge, account) = mfa_actions::find_challenge_for_guard(AuthGuard::Manager, &input.challenge_token)
@@ -40,6 +51,17 @@ pub async fn send_email_code(input: ValidRequest<MfaChallengeInput>) -> laravel:
     Ok((StatusCode::ACCEPTED, ()).into_response())
 }
 
+/// Verify MFA challenge for manager (TOTP, email OTP, or recovery code).
+#[utoipa::path(
+    post,
+    path = "/api/manager/mfa/verify",
+    request_body = crate::http::requests::VerifyMfaChallengeInput,
+    responses(
+        (status = 200, description = "Token pair returned", body = crate::http::resources::TokenResource),
+        (status = 400, description = "Invalid code or challenge", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn verify_challenge(input: ValidRequest<VerifyMfaChallengeInput>) -> laravel::Result<Response> {
     let request = input.request();
     let locale = set_locale::resolve_from_request(request);
@@ -80,12 +102,34 @@ pub async fn verify_challenge(input: ValidRequest<VerifyMfaChallengeInput>) -> l
     Ok(ApiResource::make(TokenResource::from_mfa_result(&result)).into_response())
 }
 
+/// Get current MFA status for the authenticated manager.
+#[utoipa::path(
+    get,
+    path = "/api/manager/mfa/status",
+    responses(
+        (status = 200, description = "MFA status", body = crate::http::resources::MfaStatusResource),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn status(manager: Authenticated<Manager>) -> laravel::Result<Response> {
     let account = Account::Manager((*manager).clone());
     let data: MfaStatusResource = mfa_actions::get_mfa_status(&account).await?;
     Ok(ApiResource::make(data).into_response())
 }
 
+/// Initiate TOTP setup for manager (returns secret and QR code).
+#[utoipa::path(
+    post,
+    path = "/api/manager/mfa/totp",
+    request_body = crate::http::requests::ConfirmPasswordInput,
+    responses(
+        (status = 200, description = "TOTP setup data (secret, QR code)", body = crate::http::resources::TotpSetupResource),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 409, description = "TOTP already enabled", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn store_totp(
     manager: Authenticated<Manager>,
     Valid(_input): Valid<ConfirmPasswordInput>,
@@ -97,6 +141,18 @@ pub async fn store_totp(
     Ok(ApiResource::make(setup).into_response())
 }
 
+/// Confirm TOTP setup for manager with a code, returns recovery codes.
+#[utoipa::path(
+    post,
+    path = "/api/manager/mfa/totp/confirm",
+    request_body = crate::http::requests::ConfirmTotpInput,
+    responses(
+        (status = 200, description = "TOTP confirmed, recovery codes returned", body = crate::http::resources::RecoveryCodesResource),
+        (status = 400, description = "Invalid TOTP code", body = crate::docs::ErrorEnvelope),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn confirm_totp(
     manager: Authenticated<Manager>,
     input: ValidRequest<ConfirmTotpInput>,
@@ -120,6 +176,17 @@ pub async fn confirm_totp(
     Ok(resource.into_response())
 }
 
+/// Disable TOTP for the authenticated manager.
+#[utoipa::path(
+    delete,
+    path = "/api/manager/mfa/totp",
+    request_body = crate::http::requests::ConfirmPasswordInput,
+    responses(
+        (status = 204, description = "TOTP disabled"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn destroy_totp(
     manager: Authenticated<Manager>,
     input: ValidRequest<ConfirmPasswordInput>,
@@ -132,6 +199,17 @@ pub async fn destroy_totp(
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Enable email OTP for the authenticated manager.
+#[utoipa::path(
+    post,
+    path = "/api/manager/mfa/email",
+    request_body = crate::http::requests::ConfirmPasswordInput,
+    responses(
+        (status = 204, description = "Email OTP enabled"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn store_email_otp(
     manager: Authenticated<Manager>,
     input: ValidRequest<ConfirmPasswordInput>,
@@ -149,6 +227,17 @@ pub async fn store_email_otp(
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Disable email OTP for the authenticated manager.
+#[utoipa::path(
+    delete,
+    path = "/api/manager/mfa/email",
+    request_body = crate::http::requests::ConfirmPasswordInput,
+    responses(
+        (status = 204, description = "Email OTP disabled"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn destroy_email_otp(
     manager: Authenticated<Manager>,
     input: ValidRequest<ConfirmPasswordInput>,
@@ -166,6 +255,16 @@ pub async fn destroy_email_otp(
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Get the count of remaining recovery codes for manager.
+#[utoipa::path(
+    get,
+    path = "/api/manager/mfa/recovery-codes",
+    responses(
+        (status = 200, description = "Recovery codes status", body = crate::http::resources::RecoveryCodeStatusResource),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn show_recovery_codes(manager: Authenticated<Manager>) -> laravel::Result<Response> {
     let data = RecoveryCodeStatusResource::from(RecoveryCodeStatusData {
         remaining: manager.remaining_recovery_codes_count(),
@@ -173,6 +272,17 @@ pub async fn show_recovery_codes(manager: Authenticated<Manager>) -> laravel::Re
     Ok(ApiResource::make(data).into_response())
 }
 
+/// Regenerate recovery codes for manager (invalidates old ones).
+#[utoipa::path(
+    post,
+    path = "/api/manager/mfa/recovery-codes/regenerate",
+    request_body = crate::http::requests::ConfirmPasswordInput,
+    responses(
+        (status = 200, description = "New recovery codes generated", body = crate::http::resources::RecoveryCodesResource),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn regenerate_recovery_codes(
     manager: Authenticated<Manager>,
     Valid(_input): Valid<ConfirmPasswordInput>,
@@ -188,6 +298,20 @@ pub async fn regenerate_recovery_codes(
     Ok(ApiResource::make(RecoveryCodesResource::from(data)).into_response())
 }
 
+/// List trusted devices for the authenticated manager.
+#[utoipa::path(
+    get,
+    path = "/api/manager/mfa/trusted-devices",
+    params(
+        ("page" = Option<u64>, Query, description = "Page number"),
+        ("per_page" = Option<u64>, Query, description = "Items per page"),
+    ),
+    responses(
+        (status = 200, description = "Paginated list of trusted devices", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn list_trusted_devices(manager: Authenticated<Manager>, request: Request) -> laravel::Result<Response> {
     let q = validated_query(&request, &trusted_device_query_spec(), |_, _, _| {})?;
     let account = Account::Manager((*manager).clone());
@@ -201,6 +325,20 @@ pub async fn list_trusted_devices(manager: Authenticated<Manager>, request: Requ
     Ok(ApiResource::collection_paginated(items, PaginationMeta::from_page_meta(page.pagination)).into_response())
 }
 
+/// Remove a trusted device for manager.
+#[utoipa::path(
+    delete,
+    path = "/api/manager/mfa/trusted-devices/{device_id}",
+    params(
+        ("device_id" = u64, Path, description = "Trusted device ID"),
+    ),
+    responses(
+        (status = 204, description = "Trusted device removed"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 404, description = "Trusted device not found", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn destroy_trusted_device(
     manager: Authenticated<Manager>,
     Params(device_id): Params<u64>,

@@ -20,6 +20,20 @@ fn api_err(err: ApiException) -> laravel::Error {
     laravel::Error::new(err.status, err)
 }
 
+/// Authenticate a manager with email and password.
+#[utoipa::path(
+    post,
+    path = "/api/manager/auth/login",
+    request_body = crate::http::requests::LoginInput,
+    responses(
+        (status = 200, description = "Token pair returned, or MFA challenge if required", content(
+            (crate::http::resources::TokenResource = "application/json"),
+            (crate::http::resources::MfaChallengeResource = "application/json"),
+        )),
+        (status = 401, description = "Invalid credentials", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn login(input: ValidRequest<LoginInput>) -> laravel::Result<Response> {
     let request = input.request();
     let device_name = resolve_device_name(input.device_name.as_deref(), request.header("user-agent"));
@@ -48,6 +62,16 @@ pub async fn login(input: ValidRequest<LoginInput>) -> laravel::Result<Response>
     }
 }
 
+/// Refresh access and refresh tokens for manager.
+#[utoipa::path(
+    post,
+    path = "/api/manager/auth/refresh",
+    responses(
+        (status = 200, description = "Fresh token pair", body = crate::http::resources::TokenResource),
+        (status = 401, description = "Invalid refresh token", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn refresh(request: Request) -> laravel::Result<Response> {
     let token = resolve_token_from_request(&request, AuthGuard::Manager, TokenAbility::RefreshToken)
         .await?
@@ -66,6 +90,16 @@ pub async fn refresh(request: Request) -> laravel::Result<Response> {
     Ok(ApiResource::make(TokenResource::from_pair(&pair)).into_response())
 }
 
+/// Logout the current manager (revoke current session).
+#[utoipa::path(
+    post,
+    path = "/api/manager/auth/logout",
+    responses(
+        (status = 204, description = "Logged out successfully"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn logout(manager: Authenticated<Manager>, request: Request) -> laravel::Result<Response> {
     if let Some(token) = resolve_token_from_request(&request, AuthGuard::Manager, TokenAbility::AccessApi).await? {
         let account = Account::Manager((*manager).clone());
@@ -75,6 +109,16 @@ pub async fn logout(manager: Authenticated<Manager>, request: Request) -> larave
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Logout the current manager from all devices (revoke all sessions).
+#[utoipa::path(
+    post,
+    path = "/api/manager/auth/logout-all",
+    responses(
+        (status = 204, description = "Logged out from all devices"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn logout_all(manager: Authenticated<Manager>) -> laravel::Result<Response> {
     let account = Account::Manager((*manager).clone());
     db::transaction(async |_| auth_actions::logout_everywhere(&account).await).await?;
@@ -82,12 +126,34 @@ pub async fn logout_all(manager: Authenticated<Manager>) -> laravel::Result<Resp
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
+/// Request a password reset link for manager.
+#[utoipa::path(
+    post,
+    path = "/api/manager/auth/password/forgot",
+    request_body = crate::http::requests::ForgotPasswordInput,
+    responses(
+        (status = 202, description = "Password reset email sent"),
+        (status = 422, description = "Validation failed", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn forgot_password(input: ValidRequest<ForgotPasswordInput>) -> laravel::Result<Response> {
     let locale = set_locale::resolve_from_request(input.request());
     auth_actions::send_password_reset_link(AuthGuard::Manager, &input.email, locale).await?;
     Ok((StatusCode::ACCEPTED, ()).into_response())
 }
 
+/// Reset manager password using a token (from the email link).
+#[utoipa::path(
+    post,
+    path = "/api/manager/auth/password/reset",
+    request_body = crate::http::requests::ResetPasswordInput,
+    responses(
+        (status = 204, description = "Password reset successfully"),
+        (status = 400, description = "Invalid or expired reset token", body = crate::docs::ErrorEnvelope),
+    ),
+    security((), ("BearerAuth" = [])),
+)]
 pub async fn reset_password(Valid(input): Valid<ResetPasswordInput>) -> laravel::Result<Response> {
     db::transaction(async |_| {
         auth_actions::reset_password(AuthGuard::Manager, &input.email, &input.token, input.password.as_str())

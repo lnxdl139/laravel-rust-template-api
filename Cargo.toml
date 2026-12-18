@@ -29,6 +29,7 @@ tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"
 url = "2.5"
 utoipa = { version = "6.0.0", features = ["macros", "yaml", "chrono", "uuid"] }
+utoipa-scalar = { version = "0.4.0", features = ["axum"] }
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]

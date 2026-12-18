@@ -1,9 +1,11 @@
 use serde_json::Value;
+use utoipa::ToSchema;
 
 use crate::rules::{ChallengeMfaMethodRule, ExactDigits, NonEmptyObjectJson};
 
 #[laravel::input]
 #[validate(anyone)]
+#[derive(ToSchema)]
 pub struct MfaChallengeInput {
     #[validate(required, max_length(255))]
     pub challenge_token: String,
@@ -13,6 +15,7 @@ pub struct MfaChallengeInput {
 
 #[laravel::input]
 #[validate(anyone)]
+#[derive(ToSchema)]
 pub struct VerifyMfaChallengeInput {
     #[validate(required, max_length(255))]
     pub challenge_token: String,
@@ -27,6 +30,7 @@ pub struct VerifyMfaChallengeInput {
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(ToSchema)]
 pub struct ConfirmTotpInput {
     #[validate(required, ExactDigits(6))]
     pub code: String,
@@ -34,6 +38,7 @@ pub struct ConfirmTotpInput {
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(ToSchema)]
 pub struct StorePasskeyInput {
     #[validate(required, max_length(255))]
     pub name: String,
@@ -43,6 +48,7 @@ pub struct StorePasskeyInput {
 
 #[laravel::input]
 #[validate(anyone)]
+#[derive(ToSchema)]
 pub struct VerifyMfaPasskeyInput {
     #[validate(required, max_length(255))]
     pub challenge_token: String,
@@ -55,6 +61,7 @@ pub struct VerifyMfaPasskeyInput {
 
 #[laravel::input]
 #[validate(anyone)]
+#[derive(ToSchema)]
 pub struct PasskeyLoginInput {
     #[validate(required, max_length(255))]
     pub options_token: String,

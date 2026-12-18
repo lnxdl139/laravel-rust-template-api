@@ -24,6 +24,23 @@ fn parse_status(raw: Option<&str>) -> UserStatus {
     }
 }
 
+/// List users (manager only).
+#[utoipa::path(
+    get,
+    path = "/api/manager/users",
+    params(
+        ("page" = Option<u64>, Query, description = "Page number"),
+        ("per_page" = Option<u64>, Query, description = "Items per page"),
+        ("trashed" = Option<String>, Query, description = "Filter by trashed state (with, only, without)"),
+        ("status" = Option<String>, Query, description = "Filter by status (active, suspended)"),
+    ),
+    responses(
+        (status = 200, description = "Paginated list of users", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 403, description = "Forbidden", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn index(actor: Authenticated<Manager>, request: Request) -> laravel::Result<Response> {
     if !UserPolicy::view_any(&actor).await? {
         return Err(forbidden());
@@ -36,6 +53,22 @@ pub async fn index(actor: Authenticated<Manager>, request: Request) -> laravel::
     Ok(ApiResource::collection_paginated(items, PaginationMeta::from_page_meta(page.pagination)).into_response())
 }
 
+/// Get a specific user by ID (manager only).
+#[utoipa::path(
+    get,
+    path = "/api/manager/users/{user_id}",
+    params(
+        ("user_id" = u64, Path, description = "User ID"),
+        ("trashed" = Option<String>, Query, description = "Filter by trashed state (with, only, without)"),
+    ),
+    responses(
+        (status = 200, description = "User details", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 403, description = "Forbidden", body = crate::docs::ErrorEnvelope),
+        (status = 404, description = "User not found", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn show(
     actor: Authenticated<Manager>,
     Params(user_id): Params<u64>,
@@ -51,6 +84,19 @@ pub async fn show(
     Ok(ApiResource::make(serialize_user(&target, false, Some(&q))).into_response())
 }
 
+/// Create a new user (manager only).
+#[utoipa::path(
+    post,
+    path = "/api/manager/users",
+    request_body = crate::http::requests::StoreUserInput,
+    responses(
+        (status = 201, description = "User created", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 403, description = "Forbidden", body = crate::docs::ErrorEnvelope),
+        (status = 422, description = "Validation failed", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn store(actor: Authenticated<Manager>, input: ValidRequest<StoreUserInput>) -> laravel::Result<Response> {
     if !UserPolicy::create(&actor).await? {
         return Err(forbidden());
@@ -67,6 +113,23 @@ pub async fn store(actor: Authenticated<Manager>, input: ValidRequest<StoreUserI
     Ok(ApiResource::created(serialize_user(&user, false, None)).into_response())
 }
 
+/// Update a user (manager only).
+#[utoipa::path(
+    put,
+    path = "/api/manager/users/{user_id}",
+    params(
+        ("user_id" = u64, Path, description = "User ID"),
+    ),
+    request_body = crate::http::requests::UpdateUserInput,
+    responses(
+        (status = 200, description = "User updated", body = serde_json::Value),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 403, description = "Forbidden", body = crate::docs::ErrorEnvelope),
+        (status = 404, description = "User not found", body = crate::docs::ErrorEnvelope),
+        (status = 422, description = "Validation failed", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn update(
     actor: Authenticated<Manager>,
     Params(user_id): Params<u64>,
@@ -91,6 +154,21 @@ pub async fn update(
     Ok(ApiResource::make(serialize_user(&target, false, None)).into_response())
 }
 
+/// Delete a user (manager only).
+#[utoipa::path(
+    delete,
+    path = "/api/manager/users/{user_id}",
+    params(
+        ("user_id" = u64, Path, description = "User ID"),
+    ),
+    responses(
+        (status = 204, description = "User deleted"),
+        (status = 401, description = "Unauthorized", body = crate::docs::ErrorEnvelope),
+        (status = 403, description = "Forbidden", body = crate::docs::ErrorEnvelope),
+        (status = 404, description = "User not found", body = crate::docs::ErrorEnvelope),
+    ),
+    security(("BearerAuth" = [])),
+)]
 pub async fn destroy(actor: Authenticated<Manager>, Params(user_id): Params<u64>) -> laravel::Result<Response> {
     let mut target = UserQuery::find_or_fail(user_id, TrashedMode::ActiveOnly).await?;
 

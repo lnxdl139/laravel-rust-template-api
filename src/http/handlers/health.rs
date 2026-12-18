@@ -2,6 +2,17 @@ use laravel::http::{IntoResponse, Json, Response, StatusCode};
 use laravel::{cache, db, storage};
 use serde_json::{Map, Value, json};
 
+use crate::docs::HealthResponse;
+
+/// Health check for database, cache, and storage.
+#[utoipa::path(
+    get,
+    path = "/health",
+    responses(
+        (status = 200, description = "Service is healthy", body = HealthResponse),
+        (status = 503, description = "Service unavailable", body = HealthResponse),
+    ),
+)]
 pub async fn show() -> Response {
     let db_ok = db::query!("SELECT 1").select_one().await.is_ok();
 

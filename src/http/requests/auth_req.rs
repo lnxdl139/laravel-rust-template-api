@@ -1,16 +1,19 @@
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
+use utoipa::ToSchema;
 
 use crate::enums::AuthGuard;
 use crate::rules::UniqueActiveEmail;
 
 #[laravel::input]
 #[validate(anyone)]
+#[derive(ToSchema)]
 pub struct LoginInput {
     #[validate(required, email, max_length(255))]
     pub email: String,
     #[validate(required, max_length(255))]
+    #[schema(value_type = String)]
     pub password: Password,
     #[validate(max_length(255))]
     pub device_name: Option<String>,
@@ -18,12 +21,14 @@ pub struct LoginInput {
 
 #[laravel::input]
 #[validate(anyone)]
+#[derive(ToSchema)]
 pub struct RegisterInput {
     #[validate(required, max_length(255))]
     pub name: String,
     #[validate(required, email, max_length(255), UniqueActiveEmail::for_users(None))]
     pub email: String,
     #[validate(required, password, confirmed)]
+    #[schema(value_type = String)]
     pub password: Password,
     #[validate(max_length(255))]
     pub device_name: Option<String>,
@@ -31,6 +36,7 @@ pub struct RegisterInput {
 
 #[laravel::input]
 #[validate(anyone)]
+#[derive(ToSchema)]
 pub struct ForgotPasswordInput {
     #[validate(required, email, max_length(255))]
     pub email: String,
@@ -38,17 +44,20 @@ pub struct ForgotPasswordInput {
 
 #[laravel::input]
 #[validate(anyone)]
+#[derive(ToSchema)]
 pub struct ResetPasswordInput {
     #[validate(required, max_length(255))]
     pub token: String,
     #[validate(required, email, max_length(255))]
     pub email: String,
     #[validate(required, password, confirmed)]
+    #[schema(value_type = String)]
     pub password: Password,
 }
 
 #[laravel::input]
 #[validate(anyone)]
+#[derive(ToSchema)]
 pub struct VerifyEmailInput {
     #[validate(required, min_value(1))]
     pub id: i64,
@@ -61,12 +70,16 @@ pub struct VerifyEmailInput {
 }
 
 #[laravel::input]
+#[derive(ToSchema)]
 pub struct UpdateUserProfileInput {
     #[validate(required, max_length(255))]
+    #[schema(value_type = String)]
     pub name: Sometimes<String>,
     #[validate(required, email, max_length(255))]
+    #[schema(value_type = String)]
     pub email: Sometimes<String>,
     #[validate(max_length(255))]
+    #[schema(value_type = String)]
     pub current_password: Sometimes<Password>,
 }
 
