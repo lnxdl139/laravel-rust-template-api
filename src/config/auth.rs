@@ -83,7 +83,7 @@ pub struct AuthSettings {
     #[env("MANAGER_SEED_EMAIL", default = "manager@example.com")]
     pub seed_manager_email: String,
 
-    #[env("MANAGER_SEED_PASSWORD")]
+    #[env("MANAGER_SEED_PASSWORD", default = "password123")]
     pub seed_manager_password: Option<String>,
 }
 

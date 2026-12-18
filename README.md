@@ -66,6 +66,32 @@ This is a full-stack template application powered by **Laravel for Rust**, featu
 
 ---
 
+## Running with Docker
+
+If you prefer using Docker and Docker Compose (recommended for easy database and service orchestration):
+
+1. **Start containers**:
+   ```bash
+   docker compose up -d --build
+   ```
+
+2. **Run migrations & seed database**:
+   ```bash
+   docker compose exec app ./server migrate:fresh --seed
+   ```
+
+3. **Seed database only**:
+   ```bash
+   docker compose exec app ./server db:seed
+   ```
+
+4. **Stop containers**:
+   ```bash
+   docker compose down
+   ```
+
+---
+
 ## API Documentation & Scalar UI
 
 Once the application is running, you can access the interactive API documentation powered by **Scalar** at:

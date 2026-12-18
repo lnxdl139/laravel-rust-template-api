@@ -1,0 +1,18 @@
+use laravel::validation::{Field, RuleError, ValidationRule};
+use crate::enums::ManagerRole;
+
+pub struct ManagerRoleRule;
+
+impl ValidationRule for ManagerRoleRule {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let Some(raw) = field.value.and_then(|v| v.as_str()) else {
+            return Err(field.reject("The selected :attribute is invalid."));
+        };
+
+        if ManagerRole::values().contains(&raw) {
+            Ok(())
+        } else {
+            Err(field.reject("The selected :attribute is invalid."))
+        }
+    }
+}
