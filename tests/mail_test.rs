@@ -1,7 +1,7 @@
-use laravel::testing::prelude::*;
-use laravel::mail::Mailable;
-use app::mail::VerifyEmailMail;
 use app::lang::Locale;
+use app::mail::VerifyEmailMail;
+use laravel::mail::Mailable;
+use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn mail_building_works(_app: Application) {

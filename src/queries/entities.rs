@@ -9,7 +9,7 @@ use super::api_query::{
 };
 use super::params::QueryValue;
 use crate::enums::{AuthGuard, ManagerRole, TokenAbility, UserStatus};
-use crate::models::{Account, Manager, Passkey, PersonalAccessToken, Role, TrustedDevice, User};
+use crate::models::{Account, Manager, PersonalAccessToken, Role, TrustedDevice, User};
 
 pub fn user_query_spec() -> QuerySpec {
     let mut fields = BTreeMap::new();
@@ -225,32 +225,6 @@ pub fn session_query_spec() -> QuerySpec {
         fields: BTreeMap::new(),
         filters: BTreeMap::new(),
         sorts: vec!["created_at".to_owned()],
-        includes: Vec::new(),
-        default_sort: "-id".to_owned(),
-        default_per_page: 15,
-        max_per_page: 100,
-        max_include_depth: 3,
-    }
-}
-
-pub fn passkey_query_spec() -> QuerySpec {
-    let mut fields = BTreeMap::new();
-    fields.insert(
-        "passkeys".to_owned(),
-        vec!["id", "name", "last_used_at", "created_at"]
-            .into_iter()
-            .map(str::to_owned)
-            .collect(),
-    );
-
-    QuerySpec {
-        root_type: "passkeys",
-        fields,
-        filters: BTreeMap::new(),
-        sorts: vec!["id", "name", "last_used_at", "created_at"]
-            .into_iter()
-            .map(str::to_owned)
-            .collect(),
         includes: Vec::new(),
         default_sort: "-id".to_owned(),
         default_per_page: 15,
@@ -486,36 +460,6 @@ impl SessionQuery {
                     & PersonalAccessToken::abilities.eq(TokenAbility::RefreshToken.json_array())
                     & (PersonalAccessToken::expires_at.is_null() | PersonalAccessToken::expires_at.gt(now)),
             )
-            .first_or_fail()
-            .await
-    }
-}
-
-pub struct PasskeyQuery;
-
-impl PasskeyQuery {
-    pub async fn list(user: &User, q: &ValidatedQuery) -> laravel::Result<QueryPage<Passkey>> {
-        let mut builder = Passkey::query().filter(Passkey::user_id.eq(user.id));
-
-        for sort in &q.sorts {
-            let order = if sort.descending {
-                col(&sort.column).desc()
-            } else {
-                col(&sort.column).asc()
-            };
-            builder = builder.order_by(order);
-        }
-
-        if !q.sorts.iter().any(|s| s.column == "id") {
-            builder = builder.order_by(Passkey::id.asc());
-        }
-
-        execute_paginated(builder, q, |p| p.id).await
-    }
-
-    pub async fn find_or_fail(user: &User, passkey_id: u64) -> laravel::Result<Passkey> {
-        Passkey::query()
-            .filter(Passkey::id.eq(passkey_id) & Passkey::user_id.eq(user.id))
             .first_or_fail()
             .await
     }

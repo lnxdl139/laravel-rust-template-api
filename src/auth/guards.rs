@@ -123,7 +123,7 @@ pub struct UserApiGuard;
 impl RequestGuard for UserApiGuard {
     type User = User;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<Self::User>> {
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<Self::User>> {
         authenticate_user(request, TokenAbility::AccessApi, true).await
     }
 }
@@ -134,7 +134,7 @@ pub struct UserRefreshGuard;
 impl RequestGuard for UserRefreshGuard {
     type User = User;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<Self::User>> {
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<Self::User>> {
         authenticate_user(request, TokenAbility::RefreshToken, false).await
     }
 }
@@ -145,7 +145,7 @@ pub struct ManagerApiGuard;
 impl RequestGuard for ManagerApiGuard {
     type User = Manager;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<Self::User>> {
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<Self::User>> {
         authenticate_manager(request, TokenAbility::AccessApi, true).await
     }
 }
@@ -156,7 +156,7 @@ pub struct ManagerRefreshGuard;
 impl RequestGuard for ManagerRefreshGuard {
     type User = Manager;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<Self::User>> {
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<Self::User>> {
         authenticate_manager(request, TokenAbility::RefreshToken, false).await
     }
 }

@@ -6,6 +6,10 @@ pub fn create() -> Application {
     configure().create()
 }
 
+/// The origin passkey ceremonies run from in tests: `http://localhost`, matching the test
+/// application's `APP_URL`.
+pub const PASSKEY_ORIGIN: &str = "http://localhost";
+
 pub fn configure() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))

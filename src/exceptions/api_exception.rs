@@ -210,14 +210,6 @@ impl MfaException {
     pub fn email_otp_not_allowed_with_strong_factor() -> ApiException {
         ApiException::localized("mfa.email_otp_not_allowed_with_strong_factor", 409)
     }
-
-    pub fn passkey_options_expired() -> ApiException {
-        ApiException::localized("mfa.passkey_options_expired", 400)
-    }
-
-    pub fn invalid_passkey() -> ApiException {
-        ApiException::localized("mfa.invalid_passkey", 400)
-    }
 }
 
 fn should_render_api_envelope(request: &Request) -> bool {

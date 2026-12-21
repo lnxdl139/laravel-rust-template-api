@@ -58,7 +58,7 @@ Format: `{domain}.{action}.{reason}`
 | `auth` | `auth.invalid_credentials`, `auth.account_disabled`, `auth.email_not_verified` |
 | `account` | `account.email_taken`, `account.email_change_expired`, `account.no_pending_email_change` |
 | `manager` | `manager.last_active_super_manager` |
-| `mfa` | `mfa.challenge_expired`, `mfa.invalid_code`, `mfa.invalid_passkey` |
+| `mfa` | `mfa.challenge_expired`, `mfa.invalid_code`, `mfa.method_not_available`, `mfa.too_many_attempts` |
 | `validation` | `validation.required`, `validation.unique`, `validation.email` |
 
 ## 3. Error Response Format

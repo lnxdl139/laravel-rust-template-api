@@ -1,11 +1,16 @@
+use app::queries::api_query::{FilterKind, QuerySpec, validate_params};
 use laravel::testing::prelude::*;
-use app::queries::api_query::{QuerySpec, FilterKind, validate_params};
 use std::collections::BTreeMap;
 
 #[laravel::test]
 async fn query_validation_works(_app: Application) {
     let mut filters = BTreeMap::new();
-    filters.insert("name".to_string(), FilterKind::Exact { column: "name".to_string() });
+    filters.insert(
+        "name".to_string(),
+        FilterKind::Exact {
+            column: "name".to_string(),
+        },
+    );
 
     let spec = QuerySpec {
         root_type: "users",

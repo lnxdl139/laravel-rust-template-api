@@ -10,8 +10,8 @@ use laravel::prelude::*;
 
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use throttle::{
-    throttle_api, throttle_auth, throttle_auth_account, throttle_mfa_account, throttle_otp, throttle_passkey_login,
-    throttle_password_confirm, throttle_six_per_minute,
+    throttle_api, throttle_auth, throttle_auth_account, throttle_mfa_account, throttle_otp, throttle_password_confirm,
+    throttle_six_per_minute,
 };
 
 #[middleware]

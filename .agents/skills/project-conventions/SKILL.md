@@ -18,24 +18,28 @@ src/
 ├── config/                   # Configuration structs (typed, validated)
 ├── models/                   # Database models with #[model] derive
 ├── actions/                  # Business logic (services), organized by domain
+├── auth/                     # Session/request guards
 ├── http/
 │   ├── handlers/             # HTTP handlers (thin, resource-oriented)
 │   │   ├── api/              # User-facing API endpoints
 │   │   └── manager/          # Manager/admin API endpoints
 │   ├── middleware/           # Request/response middleware
-│   ├── guards/               # Authentication guards (RequestGuard impls)
 │   ├── requests/             # Validated input structs (Valid<T>)
 │   └── resources/            # API response DTOs (serializers)
 ├── queries/                  # Query specifications, pagination, filtering
-├── routes/                   # Route definitions (web, api, channels)
+├── routes/                   # Route definitions (web, api, manager, channels)
 ├── events/ & listeners/      # Domain events & listeners
 ├── mail/                     # Mailable structs
-├── support/                  # Shared utilities (TOTP, WebAuthn, signed links)
+├── support/                  # Shared utilities (TOTP, signed links, operator access, HTTP)
 ├── rules/                    # Custom validation rules
-├── enums.rs                  # Shared enums
-├── data.rs                   # Internal data transfer structs
+├── enums/                    # Shared enums
+├── data/                     # Internal data transfer structs
+├── docs/                     # OpenAPI schemas and Scalar handlers
+├── console/                  # Console commands and scheduled tasks
 └── exceptions/               # Exception types & rendering
 ```
+
+Passkeys are provided by the `laravel-rust-passkeys` crate (routes, migrations, model, events); there is no app-level `passkeys.rs` handler or WebAuthn module.
 
 ## Handler Conventions
 
@@ -58,11 +62,12 @@ For non-CRUD operations, create a focused sub-resource handler module:
 ```
 api/
 ├── account.rs      # /account/* (profile, password, sessions)
-├── auth.rs         # /auth/* (register, login, password reset)
-├── mfa.rs          # /account/mfa/* (TOTP, email OTP, recovery codes)
-├── passkeys.rs     # /account/passkeys/* (WebAuthn)
+├── auth.rs         # /auth/* (register, login, password reset, MFA challenge)
+├── mfa.rs          # /account/mfa/* (TOTP, email OTP, recovery codes, trusted devices)
 └── verify_email.rs # Web page for email verification link
 ```
+
+Passkey registration, login, and confirmation routes are registered by the `laravel-rust-passkeys` crate, not by an app handler module.
 
 ### 2. Handler Signature Rules
 
@@ -277,8 +282,8 @@ pub static USER_QUERY_SPEC: QuerySpec = QuerySpec {
         ("created_at", &[Operator::Gte, Operator::Lte]),
     ],
     allowed_sorts: &["id", "email", "name", "created_at"],
-    default_sort: "id",
-    allowed_includes: &["roles", "passkeys"],
+    default_sort: "-id",
+    includes: Vec::new(),
     max_per_page: 100,
 };
 ```
@@ -474,15 +479,13 @@ impl User {
 
 ```rust
 impl User {
-    pub fn passkeys(&self) -> HasMany<Passkey> {
-        self.has_many()
-    }
-
     pub fn trusted_devices(&self) -> HasMany<TrustedDevice> {
         self.has_many()
     }
 }
 ```
+
+Passkeys are stored by the `laravel-rust-passkeys` crate's `Passkey` model and queried with `laravel_passkeys::Passkey` rather than an app-defined relationship.
 
 ## Middleware Conventions
 

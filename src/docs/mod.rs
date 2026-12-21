@@ -2,8 +2,8 @@ mod schemas;
 
 pub use schemas::*;
 
-use utoipa::openapi::Components;
 use utoipa::OpenApi;
+use utoipa::openapi::Components;
 use utoipa_scalar::Servable;
 
 #[derive(OpenApi)]
@@ -41,16 +41,6 @@ use utoipa_scalar::Servable;
         crate::http::handlers::api::mfa::regenerate_recovery_codes,
         crate::http::handlers::api::mfa::list_trusted_devices,
         crate::http::handlers::api::mfa::destroy_trusted_device,
-
-        // User passkeys
-        crate::http::handlers::api::passkeys::registration_options,
-        crate::http::handlers::api::passkeys::index,
-        crate::http::handlers::api::passkeys::store,
-        crate::http::handlers::api::passkeys::destroy,
-        crate::http::handlers::api::passkeys::mfa_passkey_options,
-        crate::http::handlers::api::passkeys::verify_mfa_passkey,
-        crate::http::handlers::api::passkeys::login_options,
-        crate::http::handlers::api::passkeys::login,
 
         // User account
         crate::http::handlers::api::account::show_profile,
@@ -112,7 +102,6 @@ use utoipa_scalar::Servable;
         crate::http::resources::MfaChallengeResource,
         crate::http::resources::SessionResource,
         crate::http::resources::RecoveryCodesResource,
-        crate::http::resources::PasskeyOptionsResource,
         crate::http::resources::RoleResource,
         crate::data::MfaStatusData,
         crate::data::TotpSetupData,
@@ -129,9 +118,6 @@ use utoipa_scalar::Servable;
         crate::http::requests::MfaChallengeInput,
         crate::http::requests::VerifyMfaChallengeInput,
         crate::http::requests::ConfirmTotpInput,
-        crate::http::requests::StorePasskeyInput,
-        crate::http::requests::VerifyMfaPasskeyInput,
-        crate::http::requests::PasskeyLoginInput,
         crate::http::requests::StoreUserInput,
         crate::http::requests::UpdateUserInput,
         crate::http::requests::StoreManagerInput,

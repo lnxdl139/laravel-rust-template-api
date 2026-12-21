@@ -3,15 +3,14 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::auth::guards::{UserApiGuard, UserRefreshGuard};
-use crate::http::handlers::api::{account, auth, mfa, passkeys};
+use crate::http::handlers::api::{account, auth, mfa};
 use crate::http::handlers::health;
 use crate::http::middleware::{
     ensure_email_is_verified::ensure_email_is_verified, throttle_auth, throttle_auth_account, throttle_mfa_account,
-    throttle_otp, throttle_passkey_login, throttle_password_confirm, throttle_six_per_minute,
+    throttle_otp, throttle_password_confirm, throttle_six_per_minute,
 };
 
 pub fn routes(route: &mut Router) {
-    // Thêm docs vào API routes để tránh hoàn toàn Inertia fallback
     route.get("/docs", crate::docs::serve_scalar_ui);
     route.get("/docs/openapi.json", crate::docs::serve_openapi);
 
@@ -51,19 +50,7 @@ pub fn routes(route: &mut Router) {
         route
             .post("/verify", mfa::verify_challenge)
             .middleware(throttle_mfa_account);
-        route.post("/passkey/options", passkeys::mfa_passkey_options);
-        route
-            .post("/passkey/verify", passkeys::verify_mfa_passkey)
-            .middleware(throttle_mfa_account);
     });
-
-    route
-        .prefix("/auth/passkey")
-        .middleware(throttle_passkey_login)
-        .group(|route| {
-            route.post("/options", passkeys::login_options);
-            route.post("/login", passkeys::login);
-        });
 
     route
         .post("/account/email/confirm", account::confirm_email_change)
@@ -111,17 +98,6 @@ pub fn routes(route: &mut Router) {
                 route.get("/recovery-codes", mfa::show_recovery_codes);
                 route
                     .post("/recovery-codes", mfa::regenerate_recovery_codes)
-                    .middleware(throttle_password_confirm);
-            });
-
-            route.prefix("/passkeys").group(|route| {
-                route
-                    .post("/options", passkeys::registration_options)
-                    .middleware(throttle_password_confirm);
-                route.get("/", passkeys::index);
-                route.post("/", passkeys::store);
-                route
-                    .delete("/{passkeyId}", passkeys::destroy)
                     .middleware(throttle_password_confirm);
             });
 

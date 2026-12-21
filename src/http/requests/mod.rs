@@ -8,10 +8,7 @@ pub use auth_req::{
     ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput, UpdateUserProfileInput, VerifyEmailInput,
 };
 pub use management_req::{StoreManagerInput, StoreUserInput, UpdateManagerInput, UpdateUserInput};
-pub use mfa_req::{
-    ConfirmTotpInput, MfaChallengeInput, PasskeyLoginInput, StorePasskeyInput, VerifyMfaChallengeInput,
-    VerifyMfaPasskeyInput,
-};
+pub use mfa_req::{ConfirmTotpInput, MfaChallengeInput, VerifyMfaChallengeInput};
 
 use laravel::http::Request;
 use laravel::validation::InvalidInput;

@@ -6,7 +6,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.id();
             table.morphs("authenticatable");
             table.string("token_hash").length(64).unique();
-            table.text("passkey_options").nullable();
             table.small_integer("attempts").default(0);
             table.timestamp("expires_at").index();
             table.timestamp("consumed_at").nullable();

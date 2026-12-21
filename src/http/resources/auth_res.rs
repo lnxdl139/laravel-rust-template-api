@@ -6,7 +6,7 @@ use crate::data::{
     TotpSetupData,
 };
 use crate::http::resources::api_resource::{format_opt_timestamp, format_timestamp};
-use crate::models::{Passkey, TrustedDevice};
+use crate::models::TrustedDevice;
 use crate::queries::{SessionItem, ValidatedQuery};
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -105,45 +105,6 @@ impl From<RecoveryCodesData> for RecoveryCodesResource {
             remaining,
         }
     }
-}
-
-#[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct PasskeyOptionsResource {
-    pub options: serde_json::Value,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub options_token: Option<String>,
-}
-
-pub fn serialize_passkey(passkey: &Passkey, query: Option<&ValidatedQuery>) -> serde_json::Value {
-    let mut map = serde_json::Map::new();
-    let keep = |field: &str| query.is_none_or(|q| q.field_selected("passkeys", field));
-
-    map.insert("id".to_owned(), serde_json::Value::from(passkey.id));
-    if keep("name") {
-        map.insert("name".to_owned(), serde_json::Value::from(passkey.name.clone()));
-    }
-    if query.is_none() {
-        map.insert(
-            "authenticator".to_owned(),
-            passkey
-                .authenticator()
-                .map_or(serde_json::Value::Null, serde_json::Value::from),
-        );
-    }
-    if keep("last_used_at") {
-        map.insert(
-            "last_used_at".to_owned(),
-            format_opt_timestamp(passkey.last_used_at).map_or(serde_json::Value::Null, serde_json::Value::from),
-        );
-    }
-    if keep("created_at") {
-        map.insert(
-            "created_at".to_owned(),
-            serde_json::Value::from(format_timestamp(passkey.created_at)),
-        );
-    }
-
-    serde_json::Value::Object(map)
 }
 
 pub fn serialize_trusted_device(device: &TrustedDevice, query: Option<&ValidatedQuery>) -> serde_json::Value {

@@ -1,5 +1,5 @@
-use laravel::validation::{Field, RuleError, ValidationRule};
 use crate::enums::UserStatus;
+use laravel::validation::{Field, RuleError, ValidationRule};
 
 pub struct UserStatusRule;
 

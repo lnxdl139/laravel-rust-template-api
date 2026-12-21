@@ -1,4 +1,5 @@
 use laravel::validation::{Field, RuleError, ValidationRule};
+
 use crate::enums::MfaMethod;
 
 pub struct ChallengeMfaMethodRule;
@@ -10,8 +11,8 @@ impl ValidationRule for ChallengeMfaMethodRule {
         };
 
         match MfaMethod::from_str_value(raw) {
-            Some(MfaMethod::Totp | MfaMethod::Email | MfaMethod::RecoveryCode) => Ok(()),
-            _ => Err(field.reject("The selected :attribute is invalid.")),
+            Some(_) => Ok(()),
+            None => Err(field.reject("The selected :attribute is invalid.")),
         }
     }
 }

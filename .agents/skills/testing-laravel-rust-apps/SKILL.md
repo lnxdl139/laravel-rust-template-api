@@ -73,6 +73,31 @@ async fn users_can_create_a_post(app: Application) -> laravel::Result<()> {
 - Inertia assertions: `.assert_inertia().component("Posts/Index").has("posts")` (see `docs/inertia.md#testing-pages`).
 - Database assertions: `app.assert_database_has`, `assert_database_missing`, `assert_database_count`, `assert_model_exists`, `assert_model_missing`, or query the model directly and use `assert_eq!`.
 
+### Passkey Feature Tests
+
+Passkey routes are session-based ceremonies in two requests (options, then credential). Use the shared software authenticator in `tests/passkey_support.rs`:
+
+```rust
+mod passkey_support;
+
+use app::models::User;
+use laravel::testing::prelude::*;
+use passkey_support::Authenticator;
+
+#[laravel::test]
+async fn user_registers_a_passkey(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mut authenticator = Authenticator::new();
+    passkey_support::register(&app, &user, &mut authenticator, "Phone").await.assert_ok();
+    Ok(())
+}
+```
+
+- Keep `mod passkey_support;` at the top of each passkey test file; one test file per passkey function (registration, login, confirmation, deletion, MFA integration, account deletion).
+- Use `.acting_as(&user)` for authenticated routes and `.with_cookies_from(&options_response)` on the follow-up request so the ceremony options stored in the session are sent.
+- The crate verifies the origin `app::testing::PASSKEY_ORIGIN` (`http://localhost`, matching `APP_URL` in `.env.testing`); use `authenticator.with_origin(...)` to test origin rejection.
+- Invoke passkey confirmation/deletion events with `laravel::event::fake()` and assert `laravel_passkeys::events::PasskeyDeleted<User>` etc.
+
 ## 2. Database, Factories & Seeders
 
 - Always keep `refresh_database()` enabled in `src/testing.rs`. Every test runs in a rolled-back transaction on an isolated database copy, so never write manual table-cleanup code or create tables inside tests (define schema changes in migrations).

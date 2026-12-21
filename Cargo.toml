@@ -14,11 +14,12 @@ axum = "0.8"
 base64 = "0.23"
 hex = "0.4"
 hmac = "0.13"
-laravel-rust = { version = "0.3", features = ["database-postgres", "redis", "sqs"] }
+laravel-rust = { version = "0.4", features = ["database-postgres", "redis", "sqs"] }
+laravel-rust-passkeys = "0.4.0"
 mimalloc = "0.1"
 rand = "0.9"
 regex = "1"
-ring = "0.17"
+
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha1 = "0.11"
@@ -34,6 +35,8 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 http-body-util = "0.1"
+p256 = { version = "0.13", features = ["ecdsa"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]

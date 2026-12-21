@@ -85,7 +85,6 @@ pub struct StoreManagerInput {
     pub roles: Sometimes<Vec<String>>,
 }
 #[derive(ToSchema)]
-
 #[laravel::input]
 pub struct UpdateManagerInput {
     #[validate(required, max_length(255))]

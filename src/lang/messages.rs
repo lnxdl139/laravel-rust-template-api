@@ -34,8 +34,6 @@ pub fn error_message(locale: Locale, code: &str, replace: &[(&str, String)]) -> 
         (Locale::En, "mfa.email_otp_not_allowed_with_strong_factor") => {
             "Email verification codes cannot be enabled while an authenticator app or passkey is set up."
         }
-        (Locale::En, "mfa.passkey_options_expired") => "The passkey request has expired. Please try again.",
-        (Locale::En, "mfa.invalid_passkey") => "The passkey could not be verified.",
         (Locale::En, "account.email_change_link_invalid") => "The email confirmation link is invalid.",
         (Locale::En, "account.email_change_link_expired") => {
             "The email confirmation link has expired. Please request the change again."
@@ -78,10 +76,6 @@ pub fn error_message(locale: Locale, code: &str, replace: &[(&str, String)]) -> 
         (Locale::Ja, "mfa.email_otp_not_allowed_with_strong_factor") => {
             "認証アプリまたはパスキーが設定されている間は、メールによる認証コードを有効にできません。"
         }
-        (Locale::Ja, "mfa.passkey_options_expired") => {
-            "パスキーのリクエストの有効期限が切れました。もう一度お試しください。"
-        }
-        (Locale::Ja, "mfa.invalid_passkey") => "パスキーを検証できませんでした。",
         (Locale::Ja, "account.email_change_link_invalid") => "メールアドレス確認リンクが無効です。",
         (Locale::Ja, "account.email_change_link_expired") => {
             "メールアドレス確認リンクの有効期限が切れました。もう一度変更をリクエストしてください。"

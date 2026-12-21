@@ -1,6 +1,6 @@
 use serde::Serialize;
-use utoipa::openapi::security::{Http, HttpAuthScheme, SecurityScheme};
 use utoipa::ToSchema;
+use utoipa::openapi::security::{Http, HttpAuthScheme, SecurityScheme};
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ErrorEnvelope {

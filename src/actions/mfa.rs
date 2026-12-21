@@ -1,34 +1,23 @@
-use laravel::cache;
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::time::ToSpan;
-use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
 
 use crate::actions::auth::sign_in_account;
-use crate::config::auth::AppSettings;
 use crate::config::mfa::MfaSettings;
-use crate::data::{
-    MfaChallenge, MfaLoginResultData, MfaStatusData, PasskeyLoginOptionsData, RecoveryCodesData, TotpSetupData,
-};
+use crate::data::{MfaChallenge, MfaLoginResultData, MfaStatusData, RecoveryCodesData, TotpSetupData};
 use crate::enums::{AuthGuard, MfaMethod, QueuePriority};
 use crate::events::{MfaDisabledEvent, MfaEnabledEvent, RecoveryCodeUsedEvent};
 use crate::exceptions::{ApiException, MfaException};
 use crate::lang::Locale;
 use crate::mail::EmailOtpMail;
-use crate::models::{Account, EmailOtp, MfaChallengeRecord, Passkey, TrustedDevice, User};
+use crate::models::{Account, EmailOtp, MfaChallengeRecord, TrustedDevice};
 use crate::support::http::truncate_user_agent;
 use crate::support::totp::{
     generate_numeric_otp, generate_recovery_codes, generate_totp_secret, provisioning_uri, qr_svg,
     verify_totp_with_replay_guard,
 };
-use crate::support::webauthn::{
-    PasskeyVerifyError, StoredPasskeyData, generate_authentication_options, generate_registration_options,
-    resolved_allowed_origins, resolved_rp_id, verify_authentication, verify_registration,
-};
-
-const PASSKEY_REG_CACHE_PREFIX: &str = "mfa:passkey-reg:";
-const PASSKEY_LOGIN_CACHE_PREFIX: &str = "mfa:passkey-login:";
+// Passkeys are managed by the laravel-rust-passkeys crate; MFA challenges cover TOTP, email OTP, and recovery codes.
 
 pub async fn challenge_gate(
     account: &Account,
@@ -235,7 +224,6 @@ pub async fn verify_and_complete_challenge(
         MfaMethod::RecoveryCode => consume_recovery_code(&mut account, code, locale)
             .await
             .map_err(|_| ApiException::localized("server.error", 500))?,
-        MfaMethod::Passkey => return Err(MfaException::method_not_available()),
     };
 
     if !ok {
@@ -266,12 +254,9 @@ pub async fn complete_challenge(
     }
 
     let now = laravel::now().timestamp();
-    update!(locked_challenge {
-        consumed_at: Some(now),
-        passkey_options: None::<String>,
-    })
-    .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
+    update!(locked_challenge { consumed_at: Some(now) })
+        .await
+        .map_err(|_| ApiException::localized("server.error", 500))?;
 
     let token_pair = sign_in_account(account, device_name, ip_address, user_agent)
         .await
@@ -645,296 +630,4 @@ pub async fn wipe_mfa_factors(account: &mut Account) -> laravel::Result<()> {
     account.revoke_trusted_devices().await?;
     account.invalidate_mfa_challenges().await?;
     Ok(())
-}
-
-pub async fn generate_passkey_registration_options(user: &User) -> laravel::Result<Value> {
-    let cfg = laravel::config();
-    let app_settings = cfg.section::<AppSettings>();
-    let mfa_settings = cfg.section::<MfaSettings>();
-
-    let existing_ids: Vec<String> = Passkey::query()
-        .filter(Passkey::user_id.eq(user.id))
-        .pluck(Passkey::credential_id)
-        .await?;
-
-    let options = generate_registration_options(user, &existing_ids, app_settings, &cfg.app.name);
-    let key = format!("{PASSKEY_REG_CACHE_PREFIX}{}", user.id);
-    cache::put(&key, &options, mfa_settings.passkey_options_ttl_seconds().seconds()).await?;
-
-    Ok(options)
-}
-
-pub async fn register_passkey(
-    user: &User,
-    name: &str,
-    credential: &Value,
-    locale: Locale,
-) -> Result<(Passkey, bool), ApiException> {
-    let key = format!("{PASSKEY_REG_CACHE_PREFIX}{}", user.id);
-    let options: Option<Value> = cache::pull(&key)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    let Some(options) = options else {
-        return Err(MfaException::passkey_options_expired());
-    };
-
-    let cfg = laravel::config();
-    let app_settings = cfg.section::<AppSettings>();
-    let rp_id = resolved_rp_id(app_settings);
-    let allowed_origins = resolved_allowed_origins(app_settings);
-
-    let verified = verify_registration(&options, credential, &allowed_origins, &rp_id).map_err(|err| match err {
-        PasskeyVerifyError::ChallengeMismatch => MfaException::passkey_options_expired(),
-        PasskeyVerifyError::Invalid => MfaException::invalid_passkey(),
-    })?;
-
-    let cred_value = serde_json::to_value(&verified.data).map_err(|_| ApiException::localized("server.error", 500))?;
-
-    let passkey = create!(Passkey {
-        user_id: user.id,
-        name: name.to_owned(),
-        credential_id: verified.credential_id,
-        credential: cred_value,
-    })
-    .await
-    .map_err(|_| MfaException::invalid_passkey())?;
-
-    let mut account = Account::User(user.clone());
-    let email_otp_disabled = retire_email_otp(&mut account, locale)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    MfaEnabledEvent {
-        guard: AuthGuard::User,
-        account_id: user.id,
-        email: user.email.clone(),
-        name: user.name.clone(),
-        method: MfaMethod::Passkey,
-        locale,
-    }
-    .dispatch()
-    .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    Ok((passkey, email_otp_disabled))
-}
-
-pub async fn delete_passkey(user: &User, passkey: &Passkey, locale: Locale) -> Result<(), ApiException> {
-    Passkey::query()
-        .filter(Passkey::id.eq(passkey.id) & Passkey::user_id.eq(user.id))
-        .delete()
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    MfaDisabledEvent {
-        guard: AuthGuard::User,
-        account_id: user.id,
-        email: user.email.clone(),
-        name: user.name.clone(),
-        method: MfaMethod::Passkey,
-        locale,
-    }
-    .dispatch()
-    .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    Ok(())
-}
-
-pub async fn generate_mfa_passkey_options(
-    challenge: &mut MfaChallengeRecord,
-    user: &User,
-) -> Result<Value, ApiException> {
-    let account = Account::User(user.clone());
-    ensure_challenge_open(challenge, &account, MfaMethod::Passkey).await?;
-
-    let allow_ids: Vec<String> = Passkey::query()
-        .filter(Passkey::user_id.eq(user.id))
-        .pluck(Passkey::credential_id)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    let cfg = laravel::config();
-    let app_settings = cfg.section::<AppSettings>();
-    let options = generate_authentication_options(&allow_ids, app_settings);
-    let serialized = serde_json::to_string(&options).map_err(|_| ApiException::localized("server.error", 500))?;
-
-    update!(challenge {
-        passkey_options: Some(serialized),
-    })
-    .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    Ok(options)
-}
-
-pub async fn verify_mfa_passkey_and_complete(
-    challenge_id: u64,
-    credential: &Value,
-    device_name: &str,
-    remember_device: bool,
-    ip_address: Option<&str>,
-    user_agent: Option<&str>,
-) -> Result<MfaLoginResultData, ApiException> {
-    let (mut locked_challenge, mut account) = lock_challenge(AuthGuard::User, challenge_id).await?;
-    let options_str = locked_challenge
-        .passkey_options
-        .clone()
-        .ok_or_else(MfaException::passkey_options_expired)?;
-    let options: Value = serde_json::from_str(&options_str).map_err(|_| MfaException::passkey_options_expired())?;
-
-    let Account::User(ref user) = account else {
-        return Err(MfaException::method_not_available());
-    };
-
-    let cred_id = credential
-        .get("id")
-        .or_else(|| credential.get("rawId"))
-        .and_then(Value::as_str)
-        .ok_or_else(MfaException::invalid_passkey)?;
-
-    let mut passkey = Passkey::query()
-        .filter(Passkey::user_id.eq(user.id) & Passkey::credential_id.eq(cred_id))
-        .lock_for_update()
-        .first()
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?
-        .ok_or_else(MfaException::invalid_passkey)?;
-
-    let stored: StoredPasskeyData =
-        serde_json::from_value(passkey.credential.clone()).map_err(|_| MfaException::invalid_passkey())?;
-
-    let cfg = laravel::config();
-    let app_settings = cfg.section::<AppSettings>();
-    let rp_id = resolved_rp_id(app_settings);
-    let allowed_origins = resolved_allowed_origins(app_settings);
-
-    let new_sign_count =
-        verify_authentication(&options, credential, &stored, &allowed_origins, &rp_id).map_err(|err| match err {
-            PasskeyVerifyError::ChallengeMismatch => MfaException::passkey_options_expired(),
-            PasskeyVerifyError::Invalid => MfaException::invalid_passkey(),
-        })?;
-
-    let mut updated_data = stored;
-    updated_data.sign_count = new_sign_count;
-    let updated_json = serde_json::to_value(&updated_data).map_err(|_| ApiException::localized("server.error", 500))?;
-    let now = laravel::now().timestamp();
-    update!(passkey {
-        credential: updated_json,
-        last_used_at: Some(now),
-    })
-    .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    complete_challenge(
-        &mut locked_challenge,
-        &mut account,
-        device_name,
-        remember_device,
-        ip_address,
-        user_agent,
-    )
-    .await
-}
-
-pub async fn generate_passkey_login_options() -> laravel::Result<PasskeyLoginOptionsData> {
-    let cfg = laravel::config();
-    let app_settings = cfg.section::<AppSettings>();
-    let mfa_settings = cfg.section::<MfaSettings>();
-
-    let options = generate_authentication_options(&[], app_settings);
-    let options_token = laravel::str::random(64);
-    let key = format!("{PASSKEY_LOGIN_CACHE_PREFIX}{options_token}");
-    cache::put(&key, &options, mfa_settings.passkey_options_ttl_seconds().seconds()).await?;
-
-    Ok(PasskeyLoginOptionsData { options_token, options })
-}
-
-pub async fn login_with_passkey(
-    options_token: &str,
-    credential: &Value,
-    device_name: &str,
-    ip_address: Option<&str>,
-    user_agent: Option<&str>,
-) -> Result<MfaLoginResultData, ApiException> {
-    let key = format!("{PASSKEY_LOGIN_CACHE_PREFIX}{options_token}");
-    let options: Option<Value> = cache::pull(&key)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    let Some(options) = options else {
-        return Err(MfaException::passkey_options_expired());
-    };
-
-    let cred_id = credential
-        .get("id")
-        .or_else(|| credential.get("rawId"))
-        .and_then(Value::as_str)
-        .ok_or_else(MfaException::invalid_passkey)?;
-
-    let mut passkey = Passkey::query()
-        .filter(Passkey::credential_id.eq(cred_id))
-        .lock_for_update()
-        .first()
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?
-        .ok_or_else(MfaException::invalid_passkey)?;
-
-    let stored: StoredPasskeyData =
-        serde_json::from_value(passkey.credential.clone()).map_err(|_| MfaException::invalid_passkey())?;
-
-    let cfg = laravel::config();
-    let app_settings = cfg.section::<AppSettings>();
-    let rp_id = resolved_rp_id(app_settings);
-    let allowed_origins = resolved_allowed_origins(app_settings);
-
-    let new_sign_count =
-        verify_authentication(&options, credential, &stored, &allowed_origins, &rp_id).map_err(|err| match err {
-            PasskeyVerifyError::ChallengeMismatch => MfaException::passkey_options_expired(),
-            PasskeyVerifyError::Invalid => MfaException::invalid_passkey(),
-        })?;
-
-    let Some(user) = User::query()
-        .filter(User::id.eq(passkey.user_id) & User::deleted_at.is_null())
-        .first()
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?
-    else {
-        return Err(MfaException::invalid_passkey());
-    };
-
-    if !user.is_active() {
-        return Err(crate::exceptions::AuthException::account_disabled());
-    }
-
-    let mut updated_data = stored;
-    updated_data.sign_count = new_sign_count;
-    let updated_json = serde_json::to_value(&updated_data).map_err(|_| ApiException::localized("server.error", 500))?;
-    let now = laravel::now().timestamp();
-    update!(passkey {
-        credential: updated_json,
-        last_used_at: Some(now),
-    })
-    .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    let mut account = Account::User(user);
-    let token_pair = sign_in_account(&mut account, device_name, ip_address, user_agent)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
-
-    Ok(MfaLoginResultData {
-        token_pair,
-        device_token: None,
-    })
-}
-
-pub fn json_mfa_challenge_value(challenge: &MfaChallenge) -> Value {
-    json!({
-        "mfa_required": true,
-        "challenge_token": challenge.challenge_token,
-        "methods": challenge.methods,
-        "expires_at": crate::http::resources::api_resource::format_timestamp(challenge.expires_at),
-    })
 }

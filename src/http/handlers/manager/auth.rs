@@ -5,10 +5,10 @@ use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 
 use crate::actions::auth as auth_actions;
+use crate::auth::guards::resolve_token_from_request;
 use crate::data::LoginResult;
 use crate::enums::{AuthGuard, TokenAbility};
 use crate::exceptions::{ApiException, AuthException};
-use crate::auth::guards::resolve_token_from_request;
 use crate::http::handlers::api::auth::DEVICE_TOKEN_HEADER;
 use crate::http::middleware::set_locale;
 use crate::http::requests::{ForgotPasswordInput, LoginInput, ResetPasswordInput};

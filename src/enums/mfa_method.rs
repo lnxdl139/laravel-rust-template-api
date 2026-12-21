@@ -1,13 +1,15 @@
 use serde::{Deserialize, Serialize};
 
-/// Second factors a user can enable and complete a login challenge with.
+/// Second factors a user can complete a login challenge with.
+///
+/// Passkeys are handled by the `laravel-rust-passkeys` crate's own login and confirmation
+/// routes, outside the MFA challenge flow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MfaMethod {
     Totp,
     Email,
     RecoveryCode,
-    Passkey,
 }
 
 impl MfaMethod {
@@ -16,7 +18,6 @@ impl MfaMethod {
             Self::Totp => "totp",
             Self::Email => "email",
             Self::RecoveryCode => "recovery_code",
-            Self::Passkey => "passkey",
         }
     }
 
@@ -25,12 +26,7 @@ impl MfaMethod {
             "totp" => Some(Self::Totp),
             "email" => Some(Self::Email),
             "recovery_code" => Some(Self::RecoveryCode),
-            "passkey" => Some(Self::Passkey),
             _ => None,
         }
-    }
-
-    pub const fn values() -> [&'static str; 4] {
-        ["totp", "email", "recovery_code", "passkey"]
     }
 }

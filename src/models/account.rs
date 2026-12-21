@@ -1,6 +1,5 @@
 use laravel::auth::MustVerifyEmail;
 use laravel::crypt::Encrypted;
-use laravel::db;
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::update;
@@ -431,8 +430,8 @@ impl Account {
 
     pub async fn delete_passkeys(&self) -> laravel::Result<()> {
         if let Self::User(u) = self {
-            let user_id = u.id;
-            db::query!("DELETE FROM passkeys WHERE user_id = {user_id}")
+            laravel_passkeys::Passkey::query()
+                .filter(laravel_passkeys::Passkey::user_id.eq(u.id))
                 .delete()
                 .await?;
         }

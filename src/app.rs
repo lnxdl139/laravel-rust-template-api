@@ -17,6 +17,9 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        .with_providers(|providers| {
+            providers.add(laravel_passkeys::Passkeys::<User>::new().redirect("/dashboard"));
+        })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })

@@ -1,5 +1,5 @@
-use laravel::testing::prelude::*;
 use app::queries::params::parse_query_string;
+use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn query_params_parsing_works(_app: Application) {

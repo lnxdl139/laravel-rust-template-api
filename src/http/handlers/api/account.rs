@@ -6,9 +6,9 @@ use laravel::validation::ValidRequest;
 
 use crate::actions::account as account_actions;
 use crate::actions::auth as auth_actions;
+use crate::auth::guards::resolve_token_from_request;
 use crate::enums::{AuthGuard, TokenAbility};
 use crate::exceptions::{AccountException, ApiException};
-use crate::auth::guards::resolve_token_from_request;
 use crate::http::middleware::set_locale;
 use crate::http::requests::{
     ConfirmEmailChangeInput, ConfirmPasswordInput, UpdatePasswordInput, UpdateUserProfileInput, validated_query,

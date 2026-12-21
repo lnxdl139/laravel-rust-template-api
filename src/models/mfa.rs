@@ -14,8 +14,6 @@ pub struct MfaChallengeRecord {
     pub authenticatable_id: u64,
     #[serde(skip)]
     pub token_hash: String,
-    #[serde(skip)]
-    pub passkey_options: Option<String>,
     #[default]
     pub attempts: i16,
     pub expires_at: Timestamp,

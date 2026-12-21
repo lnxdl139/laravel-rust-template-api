@@ -2,11 +2,11 @@ use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken, policy};
 use laravel::crypt::Encrypted;
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
-use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::enums::{AuthGuard, ManagerRole, MfaMethod, UserStatus};
-use crate::models::{Manager, Passkey, TrustedDevice};
+use crate::models::{Manager, TrustedDevice};
 
 #[model]
 #[derive(Authenticatable, MustVerifyEmail)]
@@ -33,9 +33,6 @@ pub struct User {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,
-
-    #[has_many]
-    pub passkeys: HasMany<Passkey>,
 }
 
 impl User {
@@ -58,11 +55,17 @@ impl User {
     }
 
     pub async fn has_passkeys_enabled(&self) -> laravel::Result<bool> {
-        Passkey::query().filter(Passkey::user_id.eq(self.id)).exists().await
+        laravel_passkeys::Passkey::query()
+            .filter(laravel_passkeys::Passkey::user_id.eq(self.id))
+            .exists()
+            .await
     }
 
     pub async fn passkeys_count(&self) -> laravel::Result<u64> {
-        Passkey::query().filter(Passkey::user_id.eq(self.id)).count().await
+        laravel_passkeys::Passkey::query()
+            .filter(laravel_passkeys::Passkey::user_id.eq(self.id))
+            .count()
+            .await
     }
 
     pub async fn active_trusted_devices_count(&self) -> laravel::Result<u64> {
@@ -97,9 +100,6 @@ impl User {
         }
         if self.has_email_otp_enabled() {
             methods.push(MfaMethod::Email);
-        }
-        if self.has_passkeys_enabled().await? {
-            methods.push(MfaMethod::Passkey);
         }
         if self.remaining_recovery_codes_count() > 0 {
             methods.push(MfaMethod::RecoveryCode);

@@ -1,6 +1,6 @@
-use laravel::testing::prelude::*;
-use app::models::{PersonalAccessToken, User};
 use app::enums::TokenAbility;
+use app::models::{PersonalAccessToken, User};
+use laravel::testing::prelude::*;
 
 async fn create_token(user: &User, ability: TokenAbility) -> String {
     let uid = user.id;
@@ -9,16 +9,19 @@ async fn create_token(user: &User, ability: TokenAbility) -> String {
     let expires = (laravel::now() + 60.minutes()).timestamp();
 
     let id = laravel::db::table("personal_access_tokens")
-        .insert_get_id(laravel::db::values! {
-            "tokenable_type": app::models::User::MORPH_TYPE,
-            "tokenable_id": uid,
-            "name": "test",
-            "token": hashed,
-            "abilities": ability.json_array(),
-            "expires_at": expires,
-            "created_at": expires,
-            "updated_at": expires,
-        }, "id")
+        .insert_get_id(
+            laravel::db::values! {
+                "tokenable_type": app::models::User::MORPH_TYPE,
+                "tokenable_id": uid,
+                "name": "test",
+                "token": hashed,
+                "abilities": ability.json_array(),
+                "expires_at": expires,
+                "created_at": expires,
+                "updated_at": expires,
+            },
+            "id",
+        )
         .await
         .unwrap();
 

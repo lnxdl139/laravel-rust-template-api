@@ -24,8 +24,8 @@ pub static USER_QUERY_SPEC: QuerySpec = QuerySpec {
         ("search", FilterKind::Search { columns: &["name", "email"] }),
     ],
     sorts: &["id", "name", "email", "created_at", "updated_at"],
-    includes: &["roles", "passkeys"],
-    default_sort: "id",
+    includes: &[],
+    default_sort: "-id",
     default_per_page: 15,
     max_per_page: 100,
     max_include_depth: 2,
@@ -162,7 +162,7 @@ Use cursor pagination for very large datasets or when page numbers are impractic
 ## 8. Includes (Eager Loading)
 
 ```
-?include[]=roles&include[]=passkeys
+?includes[]=roles&includes[]=rolesCount
 ```
 
 - Includes are validated against `QuerySpec::includes`

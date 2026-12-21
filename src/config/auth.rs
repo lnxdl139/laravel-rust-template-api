@@ -9,12 +9,6 @@ pub struct AppSettings {
     #[env("TRUSTED_PROXIES", separator = ",")]
     pub trusted_proxies: Vec<String>,
 
-    #[env("PASSKEY_RP_ID")]
-    pub passkey_rp_id: Option<String>,
-
-    #[env("PASSKEY_ALLOWED_ORIGINS", separator = ",")]
-    pub passkey_allowed_origins: Vec<String>,
-
     #[env("OPERATOR_ALLOWED_IPS", separator = ",")]
     pub operator_allowed_ips: Vec<String>,
 
@@ -28,32 +22,6 @@ pub struct AppSettings {
 impl AppSettings {
     pub fn frontend_base_url(&self) -> &str {
         self.frontend_url.trim_end_matches('/')
-    }
-
-    pub fn resolved_passkey_rp_id(&self) -> String {
-        if let Some(rp_id) = self.passkey_rp_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            return rp_id.to_owned();
-        }
-
-        url::Url::parse(self.frontend_base_url())
-            .ok()
-            .and_then(|u| u.host_str().map(str::to_owned))
-            .unwrap_or_else(|| "localhost".to_owned())
-    }
-
-    pub fn resolved_passkey_origins(&self) -> Vec<String> {
-        let configured: Vec<String> = self
-            .passkey_allowed_origins
-            .iter()
-            .map(|origin| origin.trim().trim_end_matches('/').to_owned())
-            .filter(|origin| !origin.is_empty())
-            .collect();
-
-        if !configured.is_empty() {
-            return configured;
-        }
-
-        vec![self.frontend_base_url().to_owned()]
     }
 }
 

@@ -153,16 +153,6 @@ pub async fn throttle_password_confirm(request: Request, next: Next) -> laravel:
 }
 
 #[middleware]
-pub async fn throttle_passkey_login(request: Request, next: Next) -> laravel::Result<Response> {
-    let key = format!("passkey-login|{}", request.ip());
-    Throttle::per_minute(20)
-        .bucket("passkey-login")
-        .by(key)
-        .handle(request, next)
-        .await
-}
-
-#[middleware]
 pub async fn throttle_six_per_minute(request: Request, next: Next) -> laravel::Result<Response> {
     let key = subject_key(&request).await?;
     Throttle::per_minute(6)
