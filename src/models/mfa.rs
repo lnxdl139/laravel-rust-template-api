@@ -72,7 +72,9 @@ impl EmailOtp {
     pub fn hash_code(code: &str) -> String {
         let cfg = laravel::config();
         let key = cfg.app.key.as_deref().unwrap_or("laravel-rust-fallback-key");
-        let mut mac = HmacSha256::new_from_slice(key.as_bytes()).expect("HMAC accepts any key length");
+        let Ok(mut mac) = HmacSha256::new_from_slice(key.as_bytes()) else {
+            return String::new();
+        };
         mac.update(code.as_bytes());
         hex::encode(mac.finalize().into_bytes())
     }

@@ -13,7 +13,7 @@ pub async fn run(
     requested_email: Option<&str>,
     locale: Locale,
 ) -> laravel::Result<()> {
-    let new_name = name.map(str::to_owned).unwrap_or_else(|| user.name.clone());
+    let new_name = name.map_or_else(|| user.name.clone(), str::to_owned);
     let requested = requested_email.map(normalize_email);
     let email_change_requested = requested.as_deref().is_some_and(|e| !e.is_empty() && e != user.email);
 

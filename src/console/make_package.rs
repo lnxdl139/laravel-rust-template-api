@@ -8,12 +8,12 @@ use crate::config::auth::AppSettings;
 /// Scaffold a local workspace crate in packages/{kebab-name}.
 #[command("make:package")]
 pub async fn make_package(
-    /// Package name, e.g. sms-gateway or PaymentGateway
+    /// Package name, e.g. sms-gateway or `PaymentGateway`
     name: String,
     /// Package type: basic or integration
     #[arg(long = "type", default_value = "basic")]
     package_type: String,
-    /// Vendor namespace override (default: app.short_name)
+    /// Vendor namespace override (default: `app.short_name`)
     #[arg(long)]
     namespace: Option<String>,
     app_settings: Section<AppSettings>,

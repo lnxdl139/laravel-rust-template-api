@@ -3,6 +3,7 @@ use laravel::cache;
 use laravel::time::ToSpan;
 use rand::{Rng, RngCore};
 use sha1::Sha1;
+use std::fmt::Write;
 use subtle::ConstantTimeEq;
 
 const BASE32_ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -130,9 +131,10 @@ pub async fn verify_totp_with_replay_guard(
 
 pub fn provisioning_uri(issuer: &str, email: &str, secret: &str) -> String {
     let label = format!("{issuer}:{email}");
-    let mut url = url::Url::parse("otpauth://totp/").expect("valid base otpauth URL");
-    {
-        let mut segments = url.path_segments_mut().expect("otpauth base is hierarchical");
+    let Ok(mut url) = url::Url::parse("otpauth://totp/") else {
+        return String::new();
+    };
+    if let Ok(mut segments) = url.path_segments_mut() {
         segments.push(&label);
     }
     url.query_pairs_mut()
@@ -169,7 +171,7 @@ pub fn qr_svg(uri: &str) -> String {
             };
 
             if dark {
-                rects.push_str(&format!("<rect x=\"{x}\" y=\"{y}\" width=\"1\" height=\"1\"/>"));
+                let _ = write!(rects, "<rect x=\"{x}\" y=\"{y}\" width=\"1\" height=\"1\"/>");
             }
         }
     }

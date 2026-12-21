@@ -63,6 +63,6 @@ impl Locale {
                 .then_with(|| a.1.cmp(&b.1))
         });
 
-        candidates.first().map(|c| c.2).unwrap_or(fallback)
+        candidates.first().map_or(fallback, |c| c.2)
     }
 }

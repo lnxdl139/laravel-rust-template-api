@@ -46,8 +46,7 @@ pub async fn throttle_auth(mut request: Request, next: Next) -> laravel::Result<
         .parse::<ThrottleEmailPayload>()
         .ok()
         .and_then(|p| p.email)
-        .map(|v| normalize_email(&v))
-        .unwrap_or_default();
+        .map_or_default(|v| normalize_email(&v));
 
     let site = if request.path().starts_with("/api/manager") {
         AuthGuard::Manager.as_str()
@@ -71,8 +70,7 @@ pub async fn throttle_auth_account(mut request: Request, next: Next) -> laravel:
         .parse::<ThrottleEmailPayload>()
         .ok()
         .and_then(|p| p.email)
-        .map(|v| normalize_email(&v))
-        .unwrap_or_default();
+        .map_or_default(|v| normalize_email(&v));
 
     let site = if request.path().starts_with("/api/manager") {
         AuthGuard::Manager.as_str()

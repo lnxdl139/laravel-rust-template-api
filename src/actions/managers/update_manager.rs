@@ -22,8 +22,7 @@ pub async fn run(manager: &mut Manager, input: UpdateManagerInput) -> Result<(),
     let next_name = input.name.unwrap_or_else(|| manager.name.clone());
     let next_email = input
         .email
-        .map(|e| normalize_email(&e))
-        .unwrap_or_else(|| manager.email.clone());
+        .map_or_else(|| manager.email.clone(), |e| normalize_email(&e));
     let next_status = input.status.unwrap_or(manager.status);
     let email_changed = next_email != manager.email;
     let password_changed = input.password.is_some();

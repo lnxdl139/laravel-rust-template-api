@@ -19,10 +19,7 @@ pub struct UpdateUserInput {
 
 pub async fn run(user: &mut User, input: UpdateUserInput, locale: Locale) -> laravel::Result<()> {
     let new_name = input.name.unwrap_or_else(|| user.name.clone());
-    let next_email = input
-        .email
-        .map(|e| normalize_email(&e))
-        .unwrap_or_else(|| user.email.clone());
+    let next_email = input.email.map_or_else(|| user.email.clone(), |e| normalize_email(&e));
     let email_changed = next_email != user.email;
     let new_status = input.status.unwrap_or(user.status);
     let suspended = new_status != user.status && new_status == UserStatus::Suspended;

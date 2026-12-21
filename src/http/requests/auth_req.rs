@@ -86,7 +86,9 @@ pub struct UpdateUserProfileInput {
 
 impl UpdateUserProfileInput {
     async fn rules(&self, request: &Request, mut rules: Rules) -> laravel::Result<Rules> {
-        let user = request.user::<crate::models::User>().await?.expect("authorized user");
+        let Some(user) = request.user::<crate::models::User>().await? else {
+            return Ok(rules);
+        };
 
         let requested = self
             .email

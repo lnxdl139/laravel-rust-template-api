@@ -38,9 +38,9 @@ pub async fn run(guard: AuthGuard, email: &str, token: &str, new_password: &str)
     let expire_secs = (settings.password_reset_expire_minutes(guard) as i64) * 60;
     let now_ts = laravel::now().timestamp();
 
-    let is_expired = created_at
-        .map(|ts| ts.as_second().saturating_add(expire_secs) < now_ts.as_second())
-        .unwrap_or(true);
+    let is_expired = created_at.map_or(true, |ts| {
+        ts.as_second().saturating_add(expire_secs) < now_ts.as_second()
+    });
 
     if is_expired {
         return Err(AuthException::invalid_reset_token());

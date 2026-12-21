@@ -239,7 +239,12 @@ pub fn validate_params(
                         continue;
                     };
                     let col_name = s.strip_prefix('-').unwrap_or(s);
-                    if !spec.sorts.iter().any(|allowed| allowed == col_name) {
+                    if spec.sorts.iter().any(|allowed| allowed == col_name) {
+                        sorts.push(SortSpec {
+                            column: col_name.to_owned(),
+                            descending: s.starts_with('-'),
+                        });
+                    } else {
                         errors.add(
                             "sort",
                             format!(
@@ -248,11 +253,6 @@ pub fn validate_params(
                                 describe(&spec.sorts)
                             ),
                         );
-                    } else {
-                        sorts.push(SortSpec {
-                            column: col_name.to_owned(),
-                            descending: s.starts_with('-'),
-                        });
                     }
                 }
             }
@@ -295,7 +295,9 @@ pub fn validate_params(
                         );
                         continue;
                     }
-                    if !spec.includes.iter().any(|allowed| allowed == s) {
+                    if spec.includes.iter().any(|allowed| allowed == s) {
+                        includes.insert(s.to_owned());
+                    } else {
                         errors.add(
                             "include",
                             format!(
@@ -304,8 +306,6 @@ pub fn validate_params(
                                 describe(&spec.includes)
                             ),
                         );
-                    } else {
-                        includes.insert(s.to_owned());
                     }
                 }
             }
@@ -352,10 +352,10 @@ pub fn validate_params(
                             errors.add(&key, "Each field must be a string.");
                             continue;
                         };
-                        if !allowed_cols.iter().any(|c| c == col_name) {
-                            unknown.push(col_name.to_owned());
-                        } else {
+                        if allowed_cols.iter().any(|c| c == col_name) {
                             chosen.insert(col_name.to_owned());
+                        } else {
+                            unknown.push(col_name.to_owned());
                         }
                     }
                     if !unknown.is_empty() {
@@ -410,8 +410,8 @@ pub fn validate_params(
                             }
                         }
                         FilterKind::Trashed => match val.as_scalar() {
-                            Some("with" | "only") => {
-                                filters.insert(name.clone(), FilterValue::Single(val.as_scalar().unwrap().to_owned()));
+                            Some(value) if matches!(value, "with" | "only") => {
+                                filters.insert(name.clone(), FilterValue::Single(value.to_owned()));
                             }
                             _ => {
                                 errors.add(key, format!("The {name} filter must be one of: with, only."));
@@ -429,25 +429,22 @@ pub fn validate_params(
                             }
                         },
                         FilterKind::Operator { allowed, .. } => {
-                            match OperatorExpression::parse(val, allowed.as_deref()) {
-                                Some(exprs) => {
-                                    filters.insert(name.clone(), FilterValue::Expressions(exprs));
-                                }
-                                None => {
-                                    let ops: Vec<&str> = allowed
-                                        .as_deref()
-                                        .unwrap_or(&Operator::all())
-                                        .iter()
-                                        .map(|o| o.as_str())
-                                        .collect();
-                                    errors.add(
-                                        key,
-                                        format!(
-                                            "The {name} filter must be a value or an operator map such as {name}[op]=value, with op in: {}.",
-                                            ops.join(", ")
-                                        ),
-                                    );
-                                }
+                            if let Some(exprs) = OperatorExpression::parse(val, allowed.as_deref()) {
+                                filters.insert(name.clone(), FilterValue::Expressions(exprs));
+                            } else {
+                                let ops: Vec<&str> = allowed
+                                    .as_deref()
+                                    .unwrap_or(&Operator::all())
+                                    .iter()
+                                    .map(|o| o.as_str())
+                                    .collect();
+                                errors.add(
+                                    key,
+                                    format!(
+                                        "The {name} filter must be a value or an operator map such as {name}[op]=value, with op in: {}.",
+                                        ops.join(", ")
+                                    ),
+                                );
                             }
                         }
                         FilterKind::DateRange { .. } => match parse_date_expressions(val) {

@@ -204,7 +204,11 @@ impl FakeSmsGateway {
     }
 
     pub fn sent(&self) -> Vec<SmsMessageData> {
-        self.sent.lock().expect("sms fake mutex").clone()
+        let guard = match self.sent.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        guard.clone()
     }
 
     pub fn sent_to(&self, phone: &str) -> Vec<SmsMessageData> {
@@ -214,7 +218,10 @@ impl FakeSmsGateway {
 
 impl SmsGateway for FakeSmsGateway {
     async fn send(&self, message: &SmsMessageData) -> Result<SmsResultData, SmsGatewayException> {
-        let mut guard = self.sent.lock().expect("sms fake mutex");
+        let mut guard = match self.sent.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
         guard.push(message.clone());
         let count = guard.len();
 

@@ -42,7 +42,9 @@ pub enum SignedLinkError {
 
 impl SignedLink {
     fn sign_payload(key: &str, payload: &str) -> String {
-        let mut mac = HmacSha256::new_from_slice(key.as_bytes()).expect("HMAC accepts any key length");
+        let Ok(mut mac) = HmacSha256::new_from_slice(key.as_bytes()) else {
+            return String::new();
+        };
         mac.update(payload.as_bytes());
         hex::encode(mac.finalize().into_bytes())
     }
@@ -132,7 +134,7 @@ impl SignedLink {
             .unwrap_or(Duration::ZERO)
             .as_secs();
 
-        if expires < 0 || (now_secs > expires as u64) {
+        if expires < 0 || (now_secs > expires.cast_unsigned()) {
             return Err(SignedLinkError::Expired);
         }
 

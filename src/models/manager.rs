@@ -57,8 +57,7 @@ impl Manager {
     pub fn recovery_codes(&self) -> Vec<String> {
         self.two_factor_recovery_codes
             .as_ref()
-            .map(|codes| codes.to_vec())
-            .unwrap_or_default()
+            .map_or_default(|codes| codes.to_vec())
     }
 
     pub fn remaining_recovery_codes_count(&self) -> usize {

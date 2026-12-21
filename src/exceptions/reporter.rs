@@ -53,8 +53,7 @@ pub fn register_reporter(errors: &mut Errors) {
 
         let location = error
             .location()
-            .map(|loc| format!("{}:{}", loc.file(), loc.line()))
-            .unwrap_or_else(|| "unknown".to_owned());
+            .map_or_else(|| "unknown".to_owned(), |loc| format!("{}:{}", loc.file(), loc.line()));
         let error_type = error.type_name().to_owned();
         let message = safe_message(error);
         let app_name = config.app.name.clone();

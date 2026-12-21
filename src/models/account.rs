@@ -225,13 +225,13 @@ impl Account {
                 update!(u {
                     last_login_at: Some(now)
                 })
-                .await?
+                .await?;
             }
             Self::Manager(m) => {
                 update!(m {
                     last_login_at: Some(now)
                 })
-                .await?
+                .await?;
             }
         }
         Ok(())
@@ -316,13 +316,13 @@ impl Account {
                 update!(u {
                     email_verified_at: Some(now)
                 })
-                .await?
+                .await?;
             }
             Self::Manager(m) => {
                 update!(m {
                     email_verified_at: Some(now)
                 })
-                .await?
+                .await?;
             }
         }
         Ok(())
@@ -357,13 +357,13 @@ impl Account {
                 update!(u {
                     two_factor_confirmed_at: Some(now)
                 })
-                .await?
+                .await?;
             }
             Self::Manager(m) => {
                 update!(m {
                     two_factor_confirmed_at: Some(now)
                 })
-                .await?
+                .await?;
             }
         }
         Ok(())
@@ -397,13 +397,13 @@ impl Account {
                 update!(u {
                     two_factor_recovery_codes: Some(codes)
                 })
-                .await?
+                .await?;
             }
             Self::Manager(m) => {
                 update!(m {
                     two_factor_recovery_codes: Some(codes)
                 })
-                .await?
+                .await?;
             }
         }
         Ok(())
@@ -416,13 +416,13 @@ impl Account {
                 update!(u {
                     email_otp_enabled_at: value
                 })
-                .await?
+                .await?;
             }
             Self::Manager(m) => {
                 update!(m {
                     email_otp_enabled_at: value
                 })
-                .await?
+                .await?;
             }
         }
         Ok(())

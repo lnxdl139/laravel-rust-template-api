@@ -32,6 +32,8 @@ async fn user_with_pending_email(app: &Application) -> laravel::Result<(User, St
 }
 
 async fn confirm(app: &Application, query: &str) -> laravel::testing::TestResponse {
+    // The signed-link parameters are sent as JSON because the input binding
+    // for `ConfirmEmailChangeInput` reads request input (body), not the query string.
     let json = links::query_json(query);
     app.post(links::signed_uri(CONFIRM_EMAIL_CHANGE_PATH, query))
         .json(json)

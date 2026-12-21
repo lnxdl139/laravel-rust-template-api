@@ -559,8 +559,7 @@ where
             Some(after_id) => all
                 .iter()
                 .position(|item| get_id(item) == after_id)
-                .map(|pos| pos + 1)
-                .unwrap_or(0),
+                .map_or(0, |pos| pos + 1),
             None => 0,
         };
 
