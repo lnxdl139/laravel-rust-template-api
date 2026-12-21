@@ -56,7 +56,7 @@ pub async fn update_profile(
     let mut target = (*user).clone();
 
     db::transaction(async |_| {
-        account_actions::update_user_profile(
+        account_actions::update_user_profile::run(
             &mut target,
             input.name.present().map(String::as_str),
             input.email.present().map(String::as_str),
@@ -85,7 +85,7 @@ pub async fn destroy_account(
     Valid(_input): Valid<ConfirmPasswordInput>,
 ) -> laravel::Result<Response> {
     let mut target = (*user).clone();
-    db::transaction(async |_| account_actions::delete_own_user_account(&mut target).await).await?;
+    db::transaction(async |_| account_actions::delete_own_user_account::run(&mut target).await).await?;
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
 
@@ -131,7 +131,7 @@ pub async fn confirm_email_change(Valid(input): Valid<ConfirmEmailChangeInput>) 
             .first_or_fail()
             .await?;
 
-        account_actions::confirm_email_change(&mut user, &input.hash)
+        account_actions::confirm_email_change::run(&mut user, &input.hash)
             .await
             .map_err(api_err)
     })
@@ -152,7 +152,12 @@ pub async fn confirm_email_change(Valid(input): Valid<ConfirmEmailChangeInput>) 
 )]
 pub async fn cancel_email_change(user: Authenticated<User>) -> laravel::Result<Response> {
     let mut target = (*user).clone();
-    db::transaction(async |_| account_actions::cancel_email_change(&mut target).await.map_err(api_err)).await?;
+    db::transaction(async |_| {
+        account_actions::cancel_email_change::run(&mut target)
+            .await
+            .map_err(api_err)
+    })
+    .await?;
 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
@@ -177,7 +182,7 @@ pub async fn update_password(
     let mut account = Account::User((*user).clone());
 
     db::transaction(async |_| {
-        account_actions::change_password(&mut account, input.password.as_str(), current_token.as_ref()).await
+        account_actions::change_password::run(&mut account, input.password.as_str(), current_token.as_ref()).await
     })
     .await?;
 
@@ -232,7 +237,7 @@ pub async fn destroy_session(user: Authenticated<User>, Params(session_id): Para
     let account = Account::User((*user).clone());
     let token = SessionQuery::find_or_fail(&account, session_id).await?;
 
-    db::transaction(async |_| auth_actions::revoke_current_session(&account, &token).await).await?;
+    db::transaction(async |_| auth_actions::revoke_current_session::run(&account, &token).await).await?;
 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }

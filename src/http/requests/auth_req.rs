@@ -1,6 +1,6 @@
 use laravel::hash::Password;
 use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rule, Rules, Sometimes};
 use utoipa::ToSchema;
 
 use crate::enums::AuthGuard;
@@ -70,6 +70,7 @@ pub struct VerifyEmailInput {
 }
 
 #[laravel::input]
+#[validate(anyone, rules = Self::rules)]
 #[derive(ToSchema)]
 pub struct UpdateUserProfileInput {
     #[validate(required, max_length(255))]
@@ -80,14 +81,10 @@ pub struct UpdateUserProfileInput {
     pub email: Sometimes<String>,
     #[validate(max_length(255))]
     #[schema(value_type = String)]
-    pub current_password: Sometimes<Password>,
+    pub current_password: Option<Password>,
 }
 
-impl ValidatesRequest for UpdateUserProfileInput {
-    async fn authorize(request: &Request) -> laravel::Result<bool> {
-        Ok(request.user::<crate::models::User>().await?.is_some())
-    }
-
+impl UpdateUserProfileInput {
     async fn rules(&self, request: &Request, mut rules: Rules) -> laravel::Result<Rules> {
         let user = request.user::<crate::models::User>().await?.expect("authorized user");
 

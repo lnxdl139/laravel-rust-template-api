@@ -1,14 +1,14 @@
 use laravel::hash::Password;
 use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rule, Rules, Sometimes};
 use utoipa::ToSchema;
 
 use crate::enums::{AuthGuard, ManagerRole};
-use crate::models::{Manager, User};
+use crate::models::User;
 use crate::rules::{ManagerRoleRule, UniqueActiveEmail, UserStatusRule};
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(anyone)]
 #[derive(ToSchema)]
 pub struct StoreUserInput {
     #[validate(required, max_length(255))]
@@ -25,6 +25,7 @@ pub struct StoreUserInput {
 
 #[derive(ToSchema)]
 #[laravel::input]
+#[validate(anyone, rules = Self::rules)]
 pub struct UpdateUserInput {
     #[validate(required, max_length(255))]
     #[schema(value_type = String)]
@@ -40,11 +41,7 @@ pub struct UpdateUserInput {
     pub status: Sometimes<String>,
 }
 
-impl ValidatesRequest for UpdateUserInput {
-    async fn authorize(request: &Request) -> laravel::Result<bool> {
-        Ok(request.user::<Manager>().await?.is_some())
-    }
-
+impl UpdateUserInput {
     async fn rules(&self, request: &Request, mut rules: Rules) -> laravel::Result<Rules> {
         let target_id = request
             .uri()
@@ -68,7 +65,7 @@ impl ValidatesRequest for UpdateUserInput {
 
 #[derive(ToSchema)]
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(anyone)]
 pub struct StoreManagerInput {
     #[validate(required, max_length(255))]
     pub name: String,
@@ -86,6 +83,7 @@ pub struct StoreManagerInput {
 }
 #[derive(ToSchema)]
 #[laravel::input]
+#[validate(anyone, rules = Self::rules)]
 pub struct UpdateManagerInput {
     #[validate(required, max_length(255))]
     #[schema(value_type = String)]
@@ -103,11 +101,7 @@ pub struct UpdateManagerInput {
     pub roles: Sometimes<Vec<String>>,
 }
 
-impl ValidatesRequest for UpdateManagerInput {
-    async fn authorize(request: &Request) -> laravel::Result<bool> {
-        Ok(request.user::<Manager>().await?.is_some())
-    }
-
+impl UpdateManagerInput {
     async fn rules(&self, request: &Request, mut rules: Rules) -> laravel::Result<Rules> {
         let target_id = request
             .uri()

@@ -37,12 +37,12 @@ fn api_err(err: ApiException) -> laravel::Error {
 )]
 pub async fn send_email_code(input: ValidRequest<MfaChallengeInput>) -> laravel::Result<Response> {
     let locale = set_locale::resolve_from_request(input.request());
-    let (challenge, account) = mfa_actions::find_challenge_for_guard(AuthGuard::User, &input.challenge_token)
+    let (challenge, account) = mfa_actions::find_challenge_for_guard::run(AuthGuard::User, &input.challenge_token)
         .await
         .map_err(api_err)?;
 
     db::transaction(async |_| {
-        mfa_actions::send_email_otp(&challenge, &account, locale)
+        mfa_actions::send_email_otp::run(&challenge, &account, locale)
             .await
             .map_err(api_err)
     })
@@ -73,17 +73,17 @@ pub async fn verify_challenge(input: ValidRequest<VerifyMfaChallengeInput>) -> l
     let method =
         MfaMethod::from_str_value(&input.method).ok_or_else(|| api_err(MfaException::method_not_available()))?;
 
-    let (mut challenge, account) = mfa_actions::find_challenge_for_guard(AuthGuard::User, &input.challenge_token)
+    let (mut challenge, account) = mfa_actions::find_challenge_for_guard::run(AuthGuard::User, &input.challenge_token)
         .await
         .map_err(api_err)?;
 
-    mfa_actions::reserve_attempt(&mut challenge, &account, method)
+    mfa_actions::reserve_attempt::run(&mut challenge, &account, method)
         .await
         .map_err(api_err)?;
 
     let challenge_id = challenge.id;
     let result = db::transaction(async |_| {
-        mfa_actions::verify_and_complete_challenge(
+        mfa_actions::verify_and_complete_challenge::run(
             AuthGuard::User,
             challenge_id,
             method,
@@ -114,7 +114,7 @@ pub async fn verify_challenge(input: ValidRequest<VerifyMfaChallengeInput>) -> l
 )]
 pub async fn status(user: Authenticated<User>) -> laravel::Result<Response> {
     let account = Account::User((*user).clone());
-    let data: MfaStatusResource = mfa_actions::get_mfa_status(&account).await?;
+    let data: MfaStatusResource = mfa_actions::get_mfa_status::run(&account).await?;
     Ok(ApiResource::make(data).into_response())
 }
 
@@ -136,7 +136,7 @@ pub async fn store_totp(
 ) -> laravel::Result<Response> {
     let mut account = Account::User((*user).clone());
     let setup: TotpSetupResource =
-        db::transaction(async |_| mfa_actions::enable_totp(&mut account).await.map_err(api_err)).await?;
+        db::transaction(async |_| mfa_actions::enable_totp::run(&mut account).await.map_err(api_err)).await?;
 
     Ok(ApiResource::make(setup).into_response())
 }
@@ -161,7 +161,7 @@ pub async fn confirm_totp(
     let mut account = Account::User((*user).clone());
 
     let (codes, email_otp_disabled) = db::transaction(async |_| {
-        mfa_actions::confirm_totp(&mut account, &input.code, locale)
+        mfa_actions::confirm_totp::run(&mut account, &input.code, locale)
             .await
             .map_err(api_err)
     })
@@ -194,7 +194,12 @@ pub async fn destroy_totp(
     let locale = set_locale::resolve_from_request(input.request());
     let mut account = Account::User((*user).clone());
 
-    db::transaction(async |_| mfa_actions::disable_totp(&mut account, locale).await.map_err(api_err)).await?;
+    db::transaction(async |_| {
+        mfa_actions::disable_totp::run(&mut account, locale)
+            .await
+            .map_err(api_err)
+    })
+    .await?;
 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
@@ -218,7 +223,7 @@ pub async fn store_email_otp(
     let mut account = Account::User((*user).clone());
 
     db::transaction(async |_| {
-        mfa_actions::enable_email_otp(&mut account, locale)
+        mfa_actions::enable_email_otp::run(&mut account, locale)
             .await
             .map_err(api_err)
     })
@@ -246,7 +251,7 @@ pub async fn destroy_email_otp(
     let mut account = Account::User((*user).clone());
 
     db::transaction(async |_| {
-        mfa_actions::disable_email_otp(&mut account, locale)
+        mfa_actions::disable_email_otp::run(&mut account, locale)
             .await
             .map_err(api_err)
     })
@@ -289,7 +294,7 @@ pub async fn regenerate_recovery_codes(
 ) -> laravel::Result<Response> {
     let mut account = Account::User((*user).clone());
     let data = db::transaction(async |_| {
-        mfa_actions::regenerate_recovery_codes(&mut account)
+        mfa_actions::regenerate_recovery_codes::run(&mut account)
             .await
             .map_err(api_err)
     })

@@ -41,7 +41,7 @@ pub async fn register(input: ValidRequest<RegisterInput>) -> laravel::Result<Res
     let user_agent = request.header("user-agent").map(str::to_owned);
 
     let tokens = db::transaction(async |_| {
-        let (_, pair) = auth_actions::register_user(
+        let (_, pair) = auth_actions::register_user::run(
             &input.name,
             &input.email,
             input.password.as_str(),
@@ -81,7 +81,7 @@ pub async fn login(input: ValidRequest<LoginInput>) -> laravel::Result<Response>
     let user_agent = request.header("user-agent").map(str::to_owned);
 
     let result = db::transaction(async |_| {
-        auth_actions::login(
+        auth_actions::login::run(
             AuthGuard::User,
             &input.email,
             input.password.as_str(),
@@ -121,7 +121,7 @@ pub async fn refresh(request: Request) -> laravel::Result<Response> {
     let user_agent = request.header("user-agent").map(str::to_owned);
 
     let pair = db::transaction(async |_| {
-        auth_actions::refresh_token(AuthGuard::User, &token, Some(&ip), user_agent.as_deref())
+        auth_actions::refresh_token::run(AuthGuard::User, &token, Some(&ip), user_agent.as_deref())
             .await
             .map_err(api_err)
     })
@@ -143,7 +143,7 @@ pub async fn refresh(request: Request) -> laravel::Result<Response> {
 pub async fn logout(user: Authenticated<User>, request: Request) -> laravel::Result<Response> {
     if let Some(token) = resolve_token_from_request(&request, AuthGuard::User, TokenAbility::AccessApi).await? {
         let account = Account::User((*user).clone());
-        db::transaction(async |_| auth_actions::revoke_current_session(&account, &token).await).await?;
+        db::transaction(async |_| auth_actions::revoke_current_session::run(&account, &token).await).await?;
     }
 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
@@ -161,7 +161,7 @@ pub async fn logout(user: Authenticated<User>, request: Request) -> laravel::Res
 )]
 pub async fn logout_all(user: Authenticated<User>) -> laravel::Result<Response> {
     let account = Account::User((*user).clone());
-    db::transaction(async |_| auth_actions::logout_everywhere(&account).await).await?;
+    db::transaction(async |_| auth_actions::logout_everywhere::run(&account).await).await?;
 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
@@ -206,7 +206,7 @@ pub async fn verify_email(Valid(input): Valid<VerifyEmailInput>) -> laravel::Res
         .await?;
 
     db::transaction(async |_| {
-        auth_actions::verify_email(&mut user, &input.hash)
+        auth_actions::verify_email::run(&mut user, &input.hash)
             .await
             .map_err(api_err)
     })
@@ -227,7 +227,7 @@ pub async fn verify_email(Valid(input): Valid<VerifyEmailInput>) -> laravel::Res
 )]
 pub async fn resend_verification(user: Authenticated<User>, request: Request) -> laravel::Result<Response> {
     let locale = set_locale::resolve_from_request(&request);
-    auth_actions::resend_verification_email(&user, locale)
+    auth_actions::resend_verification_email::run(&user, locale)
         .await
         .map_err(api_err)?;
 
@@ -247,7 +247,7 @@ pub async fn resend_verification(user: Authenticated<User>, request: Request) ->
 )]
 pub async fn forgot_password(input: ValidRequest<ForgotPasswordInput>) -> laravel::Result<Response> {
     let locale = set_locale::resolve_from_request(input.request());
-    auth_actions::send_password_reset_link(AuthGuard::User, &input.email, locale).await?;
+    auth_actions::send_password_reset_link::run(AuthGuard::User, &input.email, locale).await?;
     Ok((StatusCode::ACCEPTED, ()).into_response())
 }
 
@@ -264,7 +264,7 @@ pub async fn forgot_password(input: ValidRequest<ForgotPasswordInput>) -> larave
 )]
 pub async fn reset_password(Valid(input): Valid<ResetPasswordInput>) -> laravel::Result<Response> {
     db::transaction(async |_| {
-        auth_actions::reset_password(AuthGuard::User, &input.email, &input.token, input.password.as_str())
+        auth_actions::reset_password::run(AuthGuard::User, &input.email, &input.token, input.password.as_str())
             .await
             .map_err(api_err)
     })

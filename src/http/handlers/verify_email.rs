@@ -18,7 +18,7 @@ pub async fn verify(Params((id, hash)): Params<(i64, String)>) -> laravel::Resul
         .map_err(|_| laravel::Error::new(404, AuthException::invalid_verification_link()))?;
 
     let mut user = user.clone();
-    auth_actions::verify_email(&mut user, &hash)
+    auth_actions::verify_email::run(&mut user, &hash)
         .await
         .map_err(|_| laravel::Error::new(400, AuthException::invalid_verification_link()))?;
 

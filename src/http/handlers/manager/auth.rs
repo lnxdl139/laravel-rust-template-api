@@ -42,7 +42,7 @@ pub async fn login(input: ValidRequest<LoginInput>) -> laravel::Result<Response>
     let user_agent = request.header("user-agent").map(str::to_owned);
 
     let result = db::transaction(async |_| {
-        auth_actions::login(
+        auth_actions::login::run(
             AuthGuard::Manager,
             &input.email,
             input.password.as_str(),
@@ -81,7 +81,7 @@ pub async fn refresh(request: Request) -> laravel::Result<Response> {
     let user_agent = request.header("user-agent").map(str::to_owned);
 
     let pair = db::transaction(async |_| {
-        auth_actions::refresh_token(AuthGuard::Manager, &token, Some(&ip), user_agent.as_deref())
+        auth_actions::refresh_token::run(AuthGuard::Manager, &token, Some(&ip), user_agent.as_deref())
             .await
             .map_err(api_err)
     })
@@ -103,7 +103,7 @@ pub async fn refresh(request: Request) -> laravel::Result<Response> {
 pub async fn logout(manager: Authenticated<Manager>, request: Request) -> laravel::Result<Response> {
     if let Some(token) = resolve_token_from_request(&request, AuthGuard::Manager, TokenAbility::AccessApi).await? {
         let account = Account::Manager((*manager).clone());
-        db::transaction(async |_| auth_actions::revoke_current_session(&account, &token).await).await?;
+        db::transaction(async |_| auth_actions::revoke_current_session::run(&account, &token).await).await?;
     }
 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
@@ -121,7 +121,7 @@ pub async fn logout(manager: Authenticated<Manager>, request: Request) -> larave
 )]
 pub async fn logout_all(manager: Authenticated<Manager>) -> laravel::Result<Response> {
     let account = Account::Manager((*manager).clone());
-    db::transaction(async |_| auth_actions::logout_everywhere(&account).await).await?;
+    db::transaction(async |_| auth_actions::logout_everywhere::run(&account).await).await?;
 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }
@@ -139,7 +139,7 @@ pub async fn logout_all(manager: Authenticated<Manager>) -> laravel::Result<Resp
 )]
 pub async fn forgot_password(input: ValidRequest<ForgotPasswordInput>) -> laravel::Result<Response> {
     let locale = set_locale::resolve_from_request(input.request());
-    auth_actions::send_password_reset_link(AuthGuard::Manager, &input.email, locale).await?;
+    auth_actions::send_password_reset_link::run(AuthGuard::Manager, &input.email, locale).await?;
     Ok((StatusCode::ACCEPTED, ()).into_response())
 }
 
@@ -156,7 +156,7 @@ pub async fn forgot_password(input: ValidRequest<ForgotPasswordInput>) -> larave
 )]
 pub async fn reset_password(Valid(input): Valid<ResetPasswordInput>) -> laravel::Result<Response> {
     db::transaction(async |_| {
-        auth_actions::reset_password(AuthGuard::Manager, &input.email, &input.token, input.password.as_str())
+        auth_actions::reset_password::run(AuthGuard::Manager, &input.email, &input.token, input.password.as_str())
             .await
             .map_err(api_err)
     })

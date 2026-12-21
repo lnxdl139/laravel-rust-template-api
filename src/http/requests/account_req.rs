@@ -4,7 +4,7 @@ use laravel::validation::Sometimes;
 use utoipa::ToSchema;
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(anyone)]
 #[derive(ToSchema)]
 pub struct UpdateManagerProfileInput {
     #[validate(required, max_length(255))]
@@ -28,7 +28,7 @@ pub struct ConfirmEmailChangeInput {
 
 #[laravel::input]
 #[derive(ToSchema)]
-#[validate(authenticated)]
+#[validate(anyone)]
 pub struct UpdatePasswordInput {
     #[validate(required, current_password)]
     #[schema(value_type = String)]
@@ -40,7 +40,7 @@ pub struct UpdatePasswordInput {
 
 #[derive(ToSchema)]
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(anyone)]
 pub struct ConfirmPasswordInput {
     #[validate(required, current_password)]
     #[schema(value_type = String)]

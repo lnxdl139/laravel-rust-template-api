@@ -5,7 +5,7 @@ description: Implements multi-factor authentication (MFA) flows, TOTP, email OTP
 
 # MFA, TOTP, Recovery Codes & Passkeys
 
-Consult the installed framework docs and this project's conventions for the MFA module. The MFA challenge logic lives in `src/actions/mfa.rs`; passkey cryptography and routes are provided by the `laravel-rust-passkeys` crate.
+Consult the installed framework docs and this project's conventions for the MFA module. The MFA challenge logic lives in `src/actions/mfa/` (one module per action, each exposing `run`); passkey cryptography and routes are provided by the `laravel-rust-passkeys` crate.
 
 ## MFA Architecture
 
@@ -19,19 +19,19 @@ API MFA operations use a **challenge pattern**:
 3. Complete the challenge → issue tokens and optionally a trusted device token
 ```
 
-Key functions in `src/actions/mfa.rs`:
+Key actions in `src/actions/mfa/` (call each module's `run`):
 
-- `challenge_gate(account, trusted_device_token)` → returns `Option<MfaChallenge>` when MFA is required
-- `create_mfa_challenge(account, methods)` → creates a challenge row with a TTL
-- `find_challenge_for_guard(guard, plain_token)` → retrieves the challenge and account
-- `ensure_challenge_open(challenge, account, method)` → validates TTL, attempts, and available method
-- `reserve_attempt(challenge, account, method)` → atomically increments attempts
-- `lock_challenge(guard, challenge_id)` → loads and reserves the attempt for verification
-- `verify_and_complete_challenge(...)` → verifies TOTP/email/recovery code, issues a trusted device, returns `MfaLoginResultData`
-- `complete_challenge(...)` → final token issuance
-- `issue_trusted_device(...)` → stores a hashed trusted device token
-- `get_mfa_status(account)` → returns `MfaStatusData` (`enabled`, `methods`, `totp_enabled`, `totp_confirmed`, `email_otp_enabled`, `passkeys_count`, `recovery_codes_remaining`, `trusted_devices_count`)
-- `wipe_mfa_factors(account)` → disables TOTP/email OTP, deletes passkeys, revokes trusted devices, invalidates challenges
+- `challenge_gate::run(account, trusted_device_token)` → returns `Option<MfaChallenge>` when MFA is required
+- `create_mfa_challenge::run(account, methods)` → creates a challenge row with a TTL
+- `find_challenge_for_guard::run(guard, plain_token)` → retrieves the challenge and account
+- `ensure_challenge_open::run(challenge, account, method)` → validates TTL, attempts, and available method
+- `reserve_attempt::run(challenge, account, method)` → atomically increments attempts
+- `lock_challenge::run(guard, challenge_id)` → loads and reserves the attempt for verification
+- `verify_and_complete_challenge::run(...)` → verifies TOTP/email/recovery code, issues a trusted device, returns `MfaLoginResultData`
+- `complete_challenge::run(...)` → final token issuance
+- `issue_trusted_device::run(...)` → stores a hashed trusted device token
+- `get_mfa_status::run(account)` → returns `MfaStatusData` (`enabled`, `methods`, `totp_enabled`, `totp_confirmed`, `email_otp_enabled`, `passkeys_count`, `recovery_codes_remaining`, `trusted_devices_count`)
+- `wipe_mfa_factors::run(account)` → disables TOTP/email OTP, deletes passkeys, revokes trusted devices, invalidates challenges
 
 ### 2. MFA Methods
 
@@ -55,15 +55,15 @@ TOTP primitives live in `src/support/totp.rs`:
 
 Secrets are stored encrypted in `two_factor_secret`; recovery codes are encrypted in `two_factor_recovery_codes`.
 
-Actions in `src/actions/mfa.rs`:
+Actions in `src/actions/mfa/` (each module exposes `run`):
 
-- `enable_totp(account)` → returns `TotpSetupData`
-- `confirm_totp(account, code, locale)` → confirms and enables TOTP
-- `disable_totp(account, locale)`
-- `verify_totp_code(account, code)`
-- `send_email_otp(challenge, account, ...)`, `verify_email_otp(challenge, code)`
-- `enable_email_otp(account, locale)`, `disable_email_otp(account, locale)`, `retire_email_otp(account, locale)`
-- `regenerate_recovery_codes(account)`, `consume_recovery_code(account, code, locale)`
+- `enable_totp::run(account)` → returns `TotpSetupData`
+- `confirm_totp::run(account, code, locale)` → confirms and enables TOTP
+- `disable_totp::run(account, locale)`
+- `verify_totp_code::run(account, code)`
+- `send_email_otp::run(challenge, account, ...)`, `verify_email_otp::run(challenge, code)`
+- `enable_email_otp::run(account, locale)`, `disable_email_otp::run(account, locale)`, `retire_email_otp::run(account, locale)`
+- `regenerate_recovery_codes::run(account)`, `consume_recovery_code::run(account, code, locale)`
 
 ### 4. Passkeys (WebAuthn)
 
@@ -91,7 +91,7 @@ Passkeys are provided entirely by the **`laravel-rust-passkeys`** crate (v0.4, d
 
 ### 5. Trusted Devices
 
-- Issued with `issue_trusted_device(account, device_name, ip_address, user_agent)` after successful MFA
+- Issued with `issue_trusted_device::run(account, device_name, ip_address, user_agent)` after successful MFA
 - Stored hashed in `trusted_devices`; listed/deleted via the MFA handlers
 - Trusted devices are revoked on password reset/change and account deletion
 
@@ -106,8 +106,8 @@ Passkeys are provided entirely by the **`laravel-rust-passkeys`** crate (v0.4, d
 
 ## Testing MFA & Passkeys
 
-- MFA feature tests cover challenge issuance/verification in `tests/auth_registration_login_test.rs` and passkey integration in `tests/mfa_passkey_test.rs`.
-- Passkey tests use the shared software P-256 authenticator in `tests/passkey_support.rs` (`Authenticator`, `register()`, `with_origin()`, `sign()`). Each test file declares `mod passkey_support;`.
-- Passkey test files are organized by function: `tests/passkey_registration_test.rs`, `tests/passkey_login_test.rs`, `tests/passkey_confirmation_test.rs`, `tests/passkey_deletion_test.rs`, `tests/account_passkey_deletion_test.rs`.
+- MFA feature tests cover challenge issuance/verification in `tests/auth/login.rs` and passkey integration in `tests/mfa/passkey_integration.rs`.
+- Passkey tests use the shared software P-256 authenticator in `tests/support/passkey.rs` (`Authenticator`, `register()`, `with_origin()`, `sign()`). The `mfa` and `account` test roots declare `mod support;`, and test modules import `crate::support::passkey`.
+- Passkey test files are organized by function: `tests/mfa/passkey_registration.rs`, `tests/mfa/passkey_login.rs`, `tests/mfa/passkey_confirmation.rs`, `tests/mfa/passkey_deletion.rs`, `tests/mfa/passkey_integration.rs`, `tests/account/passkey_deletion.rs`.
 - The test origin is `app::testing::PASSKEY_ORIGIN` (`http://localhost`, matching `APP_URL` in `.env.testing`).
 - Use `acting_as(&user)` for authenticated routes and `with_cookies_from(&options_response)` so the ceremony options stored in the session reach the next request.

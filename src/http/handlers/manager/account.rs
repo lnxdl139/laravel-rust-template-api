@@ -6,6 +6,7 @@ use laravel::validation::ValidRequest;
 
 use crate::actions::account as account_actions;
 use crate::actions::auth as auth_actions;
+use crate::actions::managers::update_manager_profile;
 use crate::auth::guards::resolve_token_from_request;
 use crate::enums::{AuthGuard, TokenAbility};
 use crate::http::requests::{UpdateManagerProfileInput, UpdatePasswordInput, validated_query};
@@ -45,10 +46,8 @@ pub async fn update_profile(
     Valid(input): Valid<UpdateManagerProfileInput>,
 ) -> laravel::Result<Response> {
     let mut target = (*manager).clone();
-    db::transaction(async |_| {
-        account_actions::update_manager_profile(&mut target, input.name.present().map(String::as_str)).await
-    })
-    .await?;
+    db::transaction(async |_| update_manager_profile::run(&mut target, input.name.present().map(String::as_str)).await)
+        .await?;
 
     let roles = target.roles().await?;
     Ok(ApiResource::make(serialize_manager(&target, Some(&roles), None, None)).into_response())
@@ -75,7 +74,7 @@ pub async fn update_password(
     let mut account = Account::Manager((*manager).clone());
 
     db::transaction(async |_| {
-        account_actions::change_password(&mut account, input.password.as_str(), current_token.as_ref()).await
+        account_actions::change_password::run(&mut account, input.password.as_str(), current_token.as_ref()).await
     })
     .await?;
 
@@ -133,7 +132,7 @@ pub async fn destroy_session(
     let account = Account::Manager((*manager).clone());
     let token = SessionQuery::find_or_fail(&account, session_id).await?;
 
-    db::transaction(async |_| auth_actions::revoke_current_session(&account, &token).await).await?;
+    db::transaction(async |_| auth_actions::revoke_current_session::run(&account, &token).await).await?;
 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }

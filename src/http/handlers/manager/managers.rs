@@ -4,7 +4,7 @@ use laravel::http::{IntoResponse, Request, Response, StatusCode};
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 
-use crate::actions::managers::{self, UpdateManagerInput as ActionUpdateManagerInput};
+use crate::actions::managers::{self, update_manager::UpdateManagerInput as ActionUpdateManagerInput};
 use crate::enums::{ManagerRole, UserStatus};
 use crate::exceptions::ApiException;
 use crate::http::requests::{StoreManagerInput, UpdateManagerInput, validated_query};
@@ -140,7 +140,7 @@ pub async fn store(actor: Authenticated<Manager>, input: ValidRequest<StoreManag
     let roles = input.roles.present().map(|r| parse_roles(r));
 
     let manager = db::transaction(async |_| {
-        managers::create_manager(&input.name, &input.email, input.password.as_str(), status, roles).await
+        managers::create_manager::run(&input.name, &input.email, input.password.as_str(), status, roles).await
     })
     .await?;
 
@@ -202,7 +202,7 @@ pub async fn update(
     };
 
     db::transaction(async |_| {
-        managers::update_manager(&mut target, action_input)
+        managers::update_manager::run(&mut target, action_input)
             .await
             .map_err(api_err)
     })
@@ -234,7 +234,7 @@ pub async fn destroy(actor: Authenticated<Manager>, Params(manager_id): Params<u
         return Err(forbidden());
     }
 
-    db::transaction(async |_| managers::delete_manager(&mut target).await.map_err(api_err)).await?;
+    db::transaction(async |_| managers::delete_manager::run(&mut target).await.map_err(api_err)).await?;
 
     Ok((StatusCode::NO_CONTENT, ()).into_response())
 }

@@ -17,7 +17,7 @@ src/
 ├── testing.rs                # Test application factory
 ├── config/                   # Configuration structs (typed, validated)
 ├── models/                   # Database models with #[model] derive
-├── actions/                  # Business logic (services), organized by domain
+├── actions/                  # Business logic organized by domain; one module per action exposing `run`
 ├── auth/                     # Session/request guards
 ├── http/
 │   ├── handlers/             # HTTP handlers (thin, resource-oriented)
@@ -147,10 +147,10 @@ Place in `src/http/requests/{domain}_req.rs`:
 
 ```rust
 use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rule, Rules, Sometimes};
 
 #[laravel::input]                    // Marks as input struct (enables #[validate])
-#[validate(anyone)]                  // Authorization policy: anyone / authenticated
+#[validate(anyone)]                  // Authentication is enforced by route middleware
 pub struct CreateUserInput {
     #[validate(required, max_length(255))]
     pub name: String,
@@ -163,12 +163,17 @@ pub struct CreateUserInput {
 }
 ```
 
-### 2. Authorization Policies
+### 2. Authentication & Input Access
+
+Authentication belongs on route middleware (`Authenticate::via::<UserApiGuard>()`, `Authenticate::via::<ManagerApiGuard>()`, or `Authenticate::via::<UserRefreshGuard>()` for refresh tokens). Input structs use `#[validate(anyone)]` so the route middleware decides who can reach the handler; don't duplicate auth checks in `#[validate(authenticated)]` or `ValidatesRequest::authorize`.
 
 ```rust
-#[validate(anyone)]      // No auth required (public endpoints)
-#[validate(authenticated)] // Requires authenticated user
-// Custom: implement ValidatesRequest::authorize()
+route
+    .prefix("/account")
+    .middleware(Authenticate::via::<UserApiGuard>())
+    .group(|route| {
+        route.patch("/profile", account::update_profile);
+    });
 ```
 
 ### 3. Conditional Validation
@@ -185,18 +190,21 @@ pub struct UpdateProfileInput {
 }
 ```
 
-### 4. Complex Validation (ValidatesRequest)
+### 4. Complex Validation (`rules = Self::rules`)
 
-For cross-field or context-dependent rules:
+For cross-field or context-dependent rules, add `rules = Self::rules` to the input's `#[validate(anyone, ...)]` attribute and define an inherent `rules` method:
 
 ```rust
-impl ValidatesRequest for UpdateUserProfileInput {
-    async fn authorize(request: &Request) -> laravel::Result<bool> {
-        Ok(request.user::<User>().await?.is_some())
-    }
+#[laravel::input]
+#[validate(anyone, rules = Self::rules)]
+pub struct UpdateUserProfileInput {
+    #[validate(required, email, max_length(255))]
+    pub email: Sometimes<String>,
+}
 
+impl UpdateUserProfileInput {
     async fn rules(&self, request: &Request, mut rules: Rules) -> laravel::Result<Rules> {
-        let user = request.user::<User>().await?.expect("authorized");
+        let user = request.user::<User>().await?.expect("authenticated by middleware");
 
         // Add uniqueness rule only if email changed
         if let Some(email) = self.email.present().filter(|e| e != &user.email) {
@@ -315,17 +323,42 @@ pub async fn index(
 
 ```
 tests/
-├── api.rs                    # Basic API smoke tests
-├── welcome.rs                # Inertia page tests
-├── auth/                     # Auth flow tests
-│   ├── registration_test.rs
-│   ├── login_test.rs
-│   ├── password_reset_test.rs
-│   └── email_verification_test.rs
-├── account/                  # Account management tests
-├── mfa/                      # MFA flow tests
-└── manager/                  # Manager/admin tests
+├── account.rs               # Cargo test target declaring account modules
+├── account/                 # Account feature tests
+│   ├── passkey_deletion.rs
+│   └── profile.rs
+├── auth.rs
+├── auth/                    # Auth flow tests
+│   ├── login.rs
+│   ├── registration.rs
+│   └── token_lifecycle.rs
+├── core.rs
+├── core/                    # API, resource, mail, and welcome tests
+│   ├── api.rs
+│   ├── api_exception.rs
+│   ├── api_resource.rs
+│   ├── mail.rs
+│   └── welcome.rs
+├── managers.rs
+├── managers/                # Manager/admin tests
+│   └── management.rs
+├── mfa.rs
+├── mfa/                     # Passkey feature tests
+│   ├── passkey_confirmation.rs
+│   ├── passkey_deletion.rs
+│   ├── passkey_integration.rs
+│   ├── passkey_login.rs
+│   └── passkey_registration.rs
+├── query.rs
+├── query/                   # Query parsing and validation tests
+│   ├── params.rs
+│   └── validation.rs
+└── support/                 # Shared helpers (not a test target)
+    ├── mod.rs
+    └── passkey.rs           # Software authenticator
 ```
+
+Each `<domain>.rs` root is a Cargo test target that declares its feature modules with `#[path = "<domain>/<feature>.rs"] mod <feature>;`.
 
 ### 2. Feature Test Pattern
 

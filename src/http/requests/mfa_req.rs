@@ -28,7 +28,7 @@ pub struct VerifyMfaChallengeInput {
 }
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(anyone)]
 #[derive(ToSchema)]
 pub struct ConfirmTotpInput {
     #[validate(required, ExactDigits(6))]

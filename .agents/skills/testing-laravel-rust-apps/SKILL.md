@@ -25,7 +25,7 @@ For each endpoint you add or change, cover the applicable boundaries:
 
 ## 1. Feature Tests (HTTP)
 
-Put feature tests in `tests/` organized by resource (e.g., `tests/posts.rs`, `tests/published_posts.rs`). Use `laravel::testing::prelude::*` and `#[laravel::test]`.
+Put feature tests in `tests/` organized by domain and feature: each domain has a top-level `tests/<domain>.rs` Cargo test target that declares its feature modules from `tests/<domain>/<feature>.rs` (e.g., `tests/posts.rs` declaring `#[path = "posts/index.rs"] mod index;`), and shared helpers live under `tests/support/`. Use `laravel::testing::prelude::*` and `#[laravel::test]`.
 
 Each test gets an isolated `Application` and (with `refresh_database()` in `src/testing.rs`) an isolated database that rolls back automatically.
 
@@ -75,25 +75,33 @@ async fn users_can_create_a_post(app: Application) -> laravel::Result<()> {
 
 ### Passkey Feature Tests
 
-Passkey routes are session-based ceremonies in two requests (options, then credential). Use the shared software authenticator in `tests/passkey_support.rs`:
+Passkey routes are session-based ceremonies in two requests (options, then credential). Use the shared software authenticator in `tests/support/passkey.rs`:
 
 ```rust
-mod passkey_support;
+// tests/mfa.rs
+mod support;
 
+#[path = "mfa/passkey_registration.rs"]
+mod passkey_registration;
+```
+
+```rust
+// tests/mfa/passkey_registration.rs
 use app::models::User;
 use laravel::testing::prelude::*;
-use passkey_support::Authenticator;
+
+use crate::support::passkey::{self, Authenticator};
 
 #[laravel::test]
 async fn user_registers_a_passkey(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let mut authenticator = Authenticator::new();
-    passkey_support::register(&app, &user, &mut authenticator, "Phone").await.assert_ok();
+    passkey::register(&app, &user, &mut authenticator, "Phone").await.assert_ok();
     Ok(())
 }
 ```
 
-- Keep `mod passkey_support;` at the top of each passkey test file; one test file per passkey function (registration, login, confirmation, deletion, MFA integration, account deletion).
+- Declare `mod support;` once in each domain root that needs passkey helpers (`tests/mfa.rs`, `tests/account.rs`), import `crate::support::passkey`, and keep one test module per passkey function (registration, login, confirmation, deletion, MFA integration, account deletion).
 - Use `.acting_as(&user)` for authenticated routes and `.with_cookies_from(&options_response)` on the follow-up request so the ceremony options stored in the session are sent.
 - The crate verifies the origin `app::testing::PASSKEY_ORIGIN` (`http://localhost`, matching `APP_URL` in `.env.testing`); use `authenticator.with_origin(...)` to test origin rejection.
 - Invoke passkey confirmation/deletion events with `laravel::event::fake()` and assert `laravel_passkeys::events::PasskeyDeleted<User>` etc.
