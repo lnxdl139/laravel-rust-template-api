@@ -6,7 +6,7 @@ use crate::actions::mfa;
 use crate::config::auth::AuthSettings;
 use crate::enums::AuthGuard;
 use crate::events::{PasswordResetCompleted, UserPasswordChangedEvent, UserVerified};
-use crate::exceptions::{ApiException, AuthException};
+use crate::exceptions::{ApiException, AuthException, OrServerError};
 use crate::models::Account;
 use crate::rules::normalize_email;
 
@@ -24,7 +24,7 @@ pub async fn run(guard: AuthGuard, email: &str, token: &str, new_password: &str)
         .filter(col("email").eq(&normalized))
         .first()
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+        .or_500()?;
 
     let Some(row) = row else {
         return Err(AuthException::invalid_reset_token());
@@ -35,12 +35,13 @@ pub async fn run(guard: AuthGuard, email: &str, token: &str, new_password: &str)
 
     let cfg = laravel::config();
     let settings = cfg.section::<AuthSettings>();
-    let expire_secs = (settings.password_reset_expire_minutes(guard) as i64) * 60;
+    let expire_secs = (settings.password_reset_expire_minutes(guard).cast_signed()) * 60;
     let now_ts = laravel::now().timestamp();
 
-    let is_expired = created_at.map_or(true, |ts| {
-        ts.as_second().saturating_add(expire_secs) < now_ts.as_second()
-    });
+    let is_expired = match created_at {
+        None => true,
+        Some(ts) => ts.as_second().saturating_add(expire_secs) < now_ts.as_second(),
+    };
 
     if is_expired {
         return Err(AuthException::invalid_reset_token());
@@ -52,44 +53,27 @@ pub async fn run(guard: AuthGuard, email: &str, token: &str, new_password: &str)
         return Err(AuthException::invalid_reset_token());
     }
 
-    let Some(mut account) = Account::find_by_guard_and_email(guard, &normalized)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?
-    else {
+    let Some(mut account) = Account::find_by_guard_and_email(guard, &normalized).await.or_500()? else {
         return Err(AuthException::invalid_reset_token());
     };
 
     let was_unverified = !account.has_verified_email();
 
-    account
-        .update_password(new_password)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
-    account
-        .revoke_all_tokens()
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+    account.update_password(new_password).await.or_500()?;
+    account.revoke_all_tokens().await.or_500()?;
 
     db::table(table)
         .filter(col("email").eq(&normalized))
         .delete()
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+        .or_500()?;
 
     if was_unverified {
-        mfa::wipe_mfa_factors::run(&mut account)
-            .await
-            .map_err(|_| ApiException::localized("server.error", 500))?;
-        account
-            .mark_email_verified()
-            .await
-            .map_err(|_| ApiException::localized("server.error", 500))?;
+        mfa::wipe_mfa_factors::run(&mut account).await.or_500()?;
+        account.mark_email_verified().await.or_500()?;
 
         if let Account::User(ref u) = account {
-            UserVerified { user_id: u.id }
-                .dispatch()
-                .await
-                .map_err(|_| ApiException::localized("server.error", 500))?;
+            UserVerified { user_id: u.id }.dispatch().await.or_500()?;
         }
     }
 
@@ -99,7 +83,7 @@ pub async fn run(guard: AuthGuard, email: &str, token: &str, new_password: &str)
     }
     .dispatch()
     .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
+    .or_500()?;
 
     UserPasswordChangedEvent {
         guard,
@@ -107,7 +91,7 @@ pub async fn run(guard: AuthGuard, email: &str, token: &str, new_password: &str)
     }
     .dispatch()
     .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
+    .or_500()?;
 
     Ok(())
 }

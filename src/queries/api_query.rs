@@ -159,6 +159,7 @@ pub fn validate_request(
     validate_params(&params, spec, extra_filter_validator)
 }
 
+#[allow(clippy::too_many_lines)]
 pub fn validate_params(
     params: &BTreeMap<String, QueryValue>,
     spec: &QuerySpec,
@@ -204,9 +205,8 @@ pub fn validate_params(
     };
 
     let cursor = match params.get("cursor") {
-        None => None,
         Some(QueryValue::Scalar(s)) if !s.trim().is_empty() => Some(s.trim().to_owned()),
-        Some(QueryValue::Scalar(_)) => None,
+        None | Some(QueryValue::Scalar(_)) => None,
         Some(_) => {
             errors.add("cursor", "The cursor field must be a string.");
             None
@@ -544,9 +544,10 @@ fn parse_date_range_bounds(value: &str) -> Option<(Timestamp, Timestamp)> {
 }
 
 fn is_date_only(value: &str) -> bool {
+    let bytes = value.as_bytes();
     value.len() == 10
-        && value.as_bytes()[4] == b'-'
-        && value.as_bytes()[7] == b'-'
+        && bytes.get(4) == Some(&b'-')
+        && bytes.get(7) == Some(&b'-')
         && value
             .bytes()
             .enumerate()
@@ -569,20 +570,20 @@ pub fn apply_date_expressions(column: &str, exprs: &[DateExpression]) -> Option<
             Operator::Null => col(column).is_null(),
             Operator::NotNull => col(column).is_not_null(),
             Operator::Eq => {
-                let (s, e) = expr.instants[0];
+                let &(s, e) = expr.instants.first()?;
                 col(column).between(s, e)
             }
             Operator::Neq => {
-                let (s, e) = expr.instants[0];
+                let &(s, e) = expr.instants.first()?;
                 col(column).lt(s) | col(column).gt(e)
             }
-            Operator::Gt => col(column).gt(expr.instants[0].1),
-            Operator::Gte => col(column).ge(expr.instants[0].0),
-            Operator::Lt => col(column).lt(expr.instants[0].0),
-            Operator::Lte => col(column).le(expr.instants[0].1),
+            Operator::Gt => col(column).gt(expr.instants.first()?.1),
+            Operator::Gte => col(column).ge(expr.instants.first()?.0),
+            Operator::Lt => col(column).lt(expr.instants.first()?.0),
+            Operator::Lte => col(column).le(expr.instants.first()?.1),
             Operator::Between => {
-                let s = expr.instants[0].0;
-                let e = expr.instants[1].1;
+                let s = expr.instants.first()?.0;
+                let e = expr.instants.get(1)?.1;
                 col(column).between(s, e)
             }
             Operator::In => {

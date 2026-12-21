@@ -82,6 +82,7 @@ impl HttpSmsGateway {
 }
 
 impl SmsGateway for HttpSmsGateway {
+    #[allow(clippy::unused_async_trait_impl)]
     async fn send(&self, message: &SmsMessageData) -> Result<SmsResultData, SmsGatewayException> {
         let base = self.base_url.trim_end_matches('/');
         let path = self.endpoint.trim_start_matches('/');
@@ -122,16 +123,18 @@ impl SmsGateway for HttpSmsGateway {
             }
         }
 
-        let resp = match response {
-            Some(r) => r,
-            None => return Err(last_err.unwrap_or_else(|| SmsGatewayException::ConnectionFailed("unknown".to_owned()))),
+        let Some(resp) = response else {
+            return Err(last_err.unwrap_or_else(|| SmsGatewayException::ConnectionFailed("unknown".to_owned())));
         };
 
         if resp.failed() {
             return Err(SmsGatewayException::RequestFailed(resp.status().as_u16()));
         }
 
-        let json: serde_json::Value = resp.json().map_err(|_| SmsGatewayException::InvalidResponse)?;
+        let json: serde_json::Value = resp.json().map_err(|e| {
+            let _ = e;
+            SmsGatewayException::InvalidResponse
+        })?;
         let message_id = json
             .get("id")
             .and_then(|v| v.as_str())
@@ -160,12 +163,13 @@ impl LogSmsGateway {
         }
         let visible_start = chars.len() - 4;
         let masked = "*".repeat(visible_start);
-        let tail: String = chars[visible_start..].iter().collect();
+        let tail: String = chars.get(visible_start..).unwrap_or_default().iter().collect();
         format!("{masked}{tail}")
     }
 }
 
 impl SmsGateway for LogSmsGateway {
+    #[allow(clippy::unused_async_trait_impl)]
     async fn send(&self, message: &SmsMessageData) -> Result<SmsResultData, SmsGatewayException> {
         let message_id = uuid::Uuid::new_v4().to_string();
         let masked_to = Self::mask_phone(&message.to);
@@ -217,6 +221,7 @@ impl FakeSmsGateway {
 }
 
 impl SmsGateway for FakeSmsGateway {
+    #[allow(clippy::unused_async_trait_impl)]
     async fn send(&self, message: &SmsMessageData) -> Result<SmsResultData, SmsGatewayException> {
         let mut guard = match self.sent.lock() {
             Ok(guard) => guard,

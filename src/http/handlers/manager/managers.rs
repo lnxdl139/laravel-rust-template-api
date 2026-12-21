@@ -68,7 +68,7 @@ pub async fn index(actor: Authenticated<Manager>, request: Request) -> laravel::
         .map(|(m, roles, count)| serialize_manager(m, roles.as_deref(), *count, Some(&q)))
         .collect();
 
-    Ok(ApiResource::collection_paginated(items, PaginationMeta::from_page_meta(page.pagination)).into_response())
+    Ok(ApiResource::collection_paginated(items, &PaginationMeta::from_page_meta(page.pagination)).into_response())
 }
 
 /// Get a specific manager by ID (manager only).

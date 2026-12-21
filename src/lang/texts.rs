@@ -1,5 +1,6 @@
 use super::Locale;
 
+#[allow(clippy::too_many_lines, clippy::match_same_arms)]
 pub fn text(locale: Locale, key: &str, replace: &[(&str, String)]) -> String {
     let template = match (locale, key) {
         (Locale::En, "auth_notifications.verify_email.subject") => "Verify your email address",

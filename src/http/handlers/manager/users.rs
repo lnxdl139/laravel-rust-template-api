@@ -50,7 +50,7 @@ pub async fn index(actor: Authenticated<Manager>, request: Request) -> laravel::
     let page = UserQuery::list(&q).await?;
     let items: Vec<serde_json::Value> = page.items.iter().map(|u| serialize_user(u, false, Some(&q))).collect();
 
-    Ok(ApiResource::collection_paginated(items, PaginationMeta::from_page_meta(page.pagination)).into_response())
+    Ok(ApiResource::collection_paginated(items, &PaginationMeta::from_page_meta(page.pagination)).into_response())
 }
 
 /// Get a specific user by ID (manager only).

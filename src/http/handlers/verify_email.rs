@@ -12,15 +12,15 @@ use crate::models::User;
 #[laravel::auth::page(verify_email)]
 pub async fn verify(Params((id, hash)): Params<(i64, String)>) -> laravel::Result<Response> {
     let user = User::query()
-        .filter(User::id.eq(id as u64) & User::deleted_at.is_null())
+        .filter(User::id.eq(u64::try_from(id).unwrap_or_default()) & User::deleted_at.is_null())
         .first_or_fail()
         .await
-        .map_err(|_| laravel::Error::new(404, AuthException::invalid_verification_link()))?;
+        .map_err(|_err| laravel::Error::new(404, AuthException::invalid_verification_link()))?;
 
     let mut user = user.clone();
     auth_actions::verify_email::run(&mut user, &hash)
         .await
-        .map_err(|_| laravel::Error::new(400, AuthException::invalid_verification_link()))?;
+        .map_err(|_err| laravel::Error::new(400, AuthException::invalid_verification_link()))?;
 
     Ok(redirect!(crate::http::handlers::welcome::show).into_response())
 }

@@ -1,7 +1,7 @@
 use laravel::model::update;
 use laravel::time::Timestamp;
 
-use crate::exceptions::{AccountException, ApiException};
+use crate::exceptions::{AccountException, ApiException, OrServerError};
 use crate::models::User;
 
 pub async fn run(user: &mut User) -> Result<(), ApiException> {
@@ -14,7 +14,7 @@ pub async fn run(user: &mut User) -> Result<(), ApiException> {
         pending_email_requested_at: None::<Timestamp>,
     })
     .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
+    .or_500()?;
 
     Ok(())
 }

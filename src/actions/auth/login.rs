@@ -4,7 +4,7 @@ use crate::actions::auth::sign_in_account;
 use crate::actions::mfa;
 use crate::data::LoginResult;
 use crate::enums::AuthGuard;
-use crate::exceptions::{ApiException, AuthException};
+use crate::exceptions::{ApiException, AuthException, OrServerError};
 use crate::models::Account;
 use crate::rules::normalize_email;
 
@@ -18,9 +18,7 @@ pub async fn run(
     user_agent: Option<&str>,
 ) -> Result<LoginResult, ApiException> {
     let normalized = normalize_email(email);
-    let account = Account::find_by_guard_and_email(guard, &normalized)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+    let account = Account::find_by_guard_and_email(guard, &normalized).await.or_500()?;
 
     let Some(mut account) = account else {
         // Constant-time-comparable work for unknown accounts.
@@ -38,14 +36,14 @@ pub async fn run(
 
     if let Some(challenge) = mfa::challenge_gate::run(&account, trusted_device_token)
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?
+        .or_500()?
     {
         return Ok(LoginResult::Challenge(challenge));
     }
 
     let tokens = sign_in_account::run(&mut account, device_name, ip_address, user_agent)
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+        .or_500()?;
 
     Ok(LoginResult::Tokens(tokens))
 }

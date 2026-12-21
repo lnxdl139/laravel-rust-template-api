@@ -126,7 +126,7 @@ pub async fn confirm_email_change(Valid(input): Valid<ConfirmEmailChangeInput>) 
 
     db::transaction(async |_| {
         let mut user = User::query()
-            .filter(User::id.eq(input.id as u64) & User::deleted_at.is_null())
+            .filter(User::id.eq(u64::try_from(input.id).unwrap_or_default()) & User::deleted_at.is_null())
             .lock_for_update()
             .first_or_fail()
             .await?;
@@ -216,7 +216,7 @@ pub async fn list_sessions(user: Authenticated<User>, request: Request) -> larav
         .map(|item| SessionResource::from_item(item, current_refresh_id))
         .collect();
 
-    Ok(ApiResource::collection_paginated(items, PaginationMeta::from_page_meta(page.pagination)).into_response())
+    Ok(ApiResource::collection_paginated(items, &PaginationMeta::from_page_meta(page.pagination)).into_response())
 }
 
 /// Revoke a specific session by ID.

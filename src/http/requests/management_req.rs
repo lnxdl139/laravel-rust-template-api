@@ -42,6 +42,7 @@ pub struct UpdateUserInput {
 }
 
 impl UpdateUserInput {
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     async fn rules(&self, request: &Request, mut rules: Rules) -> laravel::Result<Rules> {
         let target_id = request
             .uri()
@@ -102,6 +103,7 @@ pub struct UpdateManagerInput {
 }
 
 impl UpdateManagerInput {
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     async fn rules(&self, request: &Request, mut rules: Rules) -> laravel::Result<Rules> {
         let target_id = request
             .uri()

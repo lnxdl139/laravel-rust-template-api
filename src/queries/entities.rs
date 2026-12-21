@@ -283,7 +283,7 @@ impl UserQuery {
             TrashedMode::With => {}
         }
 
-        if let Some(cond) = build_common_filters(q, None).await? {
+        if let Some(cond) = build_common_filters(q, None) {
             builder = builder.filter(cond);
         }
 
@@ -337,7 +337,7 @@ impl ManagerQuery {
             return Ok(QueryPage::empty(q));
         }
 
-        if let Some(cond) = build_common_filters(q, role_filter_ids.as_deref()).await? {
+        if let Some(cond) = build_common_filters(q, role_filter_ids.as_deref()) {
             builder = builder.filter(cond);
         }
 
@@ -563,10 +563,10 @@ where
             None => 0,
         };
 
-        let per_page = q.per_page as usize;
+        let per_page = usize::try_from(q.per_page).unwrap_or(usize::MAX);
         let has_prev = offset > 0;
         let prev_cursor = if has_prev {
-            Some(get_id(&all[offset - 1]).to_string())
+            all.get(offset.saturating_sub(1)).map(|item| get_id(item).to_string())
         } else {
             None
         };
@@ -639,7 +639,7 @@ async fn resolve_role_filter_manager_ids(q: &ValidatedQuery) -> laravel::Result<
     Ok(Some(ids))
 }
 
-async fn build_common_filters(q: &ValidatedQuery, restrict_ids: Option<&[u64]>) -> laravel::Result<Option<Condition>> {
+fn build_common_filters(q: &ValidatedQuery, restrict_ids: Option<&[u64]>) -> Option<Condition> {
     let mut combined: Option<Condition> = None;
 
     if let Some(ids) = restrict_ids {
@@ -687,5 +687,5 @@ async fn build_common_filters(q: &ValidatedQuery, restrict_ids: Option<&[u64]>) 
         }
     }
 
-    Ok(combined)
+    combined
 }

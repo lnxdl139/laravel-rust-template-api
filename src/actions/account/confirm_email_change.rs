@@ -4,7 +4,7 @@ use subtle::ConstantTimeEq;
 
 use crate::actions::auth::logout_everywhere;
 use crate::events::UserEmailChangedEvent;
-use crate::exceptions::{AccountException, ApiException};
+use crate::exceptions::{AccountException, ApiException, OrServerError};
 use crate::models::{Account, User};
 use crate::support::http::sha1_hex;
 
@@ -22,7 +22,7 @@ pub async fn run(user: &mut User, hash_param: &str) -> Result<(), ApiException> 
         .filter(User::email.eq(&pending_email) & User::id.ne(user.id) & User::deleted_at.is_null())
         .exists()
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+        .or_500()?;
 
     if taken {
         return Err(AccountException::email_taken());
@@ -38,12 +38,10 @@ pub async fn run(user: &mut User, hash_param: &str) -> Result<(), ApiException> 
         pending_email_requested_at: None::<Timestamp>,
     })
     .await
-    .map_err(|_| AccountException::email_taken())?;
+    .map_err(|_err| AccountException::email_taken())?;
 
     let account = Account::User(user.clone());
-    logout_everywhere::run(&account)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+    logout_everywhere::run(&account).await.or_500()?;
 
     UserEmailChangedEvent {
         user_id: user.id,
@@ -52,7 +50,7 @@ pub async fn run(user: &mut User, hash_param: &str) -> Result<(), ApiException> 
     }
     .dispatch()
     .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
+    .or_500()?;
 
     Ok(())
 }

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt::Debug;
 
 use laravel::errors::Errors;
 use laravel::http::{IntoResponse, Json, Request, Response, StatusCode};
@@ -97,6 +98,26 @@ impl IntoResponse for ApiException {
         (status, body)
             .into_response()
             .with_header(assign_request_id::HEADER, request_id)
+    }
+}
+
+/// Logs the underlying error and turns it into a generic 500 response.
+pub trait OrServerError<T> {
+    fn or_500(self) -> Result<T, ApiException>;
+}
+
+impl<T, E: Debug> OrServerError<T> for Result<T, E> {
+    #[track_caller]
+    fn or_500(self) -> Result<T, ApiException> {
+        // A match instead of a closure keeps the caller location.
+        match self {
+            Ok(value) => Ok(value),
+            Err(error) => {
+                let location = std::panic::Location::caller();
+                tracing::error!(?error, %location, "server error");
+                Err(ApiException::localized("server.error", 500))
+            }
+        }
     }
 }
 
@@ -286,14 +307,11 @@ pub fn register_error_handlers(errors: &mut Errors) {
         }
         let locale = set_locale::resolve_from_request(request);
         let seconds = err.retry_after().as_secs().max(1).to_string();
-        let message = lang::error_message(locale, "request.too_many", &[("seconds", seconds)]);
-        Some(envelope_response(
-            request,
-            status,
-            "request.too_many",
-            message,
-            BTreeMap::new(),
-        ))
+        let message = lang::error_message(locale, "request.too_many", &[("seconds", seconds.clone())]);
+        Some(
+            envelope_response(request, status, "request.too_many", message, BTreeMap::new())
+                .with_header("Retry-After", seconds),
+        )
     });
 
     errors.respond(|response, error, request| {
@@ -329,16 +347,14 @@ pub fn register_error_handlers(errors: &mut Errors) {
             ("request.error", msg)
         };
 
-        let request_id = assign_request_id::resolve_from_request(request);
         let mut rebuilt = envelope_response(request, status, code, message, BTreeMap::new());
+        // Snapshot first, so repeated headers such as Set-Cookie are all copied.
+        let existing: Vec<_> = rebuilt.headers().keys().cloned().collect();
         for (name, value) in response.headers() {
-            if !rebuilt.headers().contains_key(name)
-                && !name.as_str().eq_ignore_ascii_case("content-type")
-                && !name.as_str().eq_ignore_ascii_case("content-length")
-            {
+            if !existing.contains(name) && name.as_str() != "content-type" && name.as_str() != "content-length" {
                 rebuilt.headers_mut().append(name.clone(), value.clone());
             }
         }
-        rebuilt.with_header(assign_request_id::HEADER, request_id)
+        rebuilt
     });
 }

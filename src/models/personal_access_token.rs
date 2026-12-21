@@ -42,7 +42,10 @@ impl PersonalAccessToken {
 
     pub fn is_refresh_token(&self) -> bool {
         let list = self.abilities_list();
-        list.len() == 1 && list[0] == TokenAbility::RefreshToken.as_str()
+        list.len() == 1
+            && list
+                .first()
+                .is_some_and(|item| item.as_str() == TokenAbility::RefreshToken.as_str())
     }
 
     pub fn is_expired(&self) -> bool {
@@ -74,6 +77,7 @@ impl PersonalAccessTokenFactory {
         })
     }
 
+    #[must_use]
     pub fn refresh_token(self) -> Self {
         self.state(|token, _| {
             token

@@ -1,6 +1,6 @@
 use crate::config::mfa::MfaSettings;
 use crate::enums::MfaMethod;
-use crate::exceptions::{ApiException, MfaException};
+use crate::exceptions::{ApiException, MfaException, OrServerError};
 use crate::models::{Account, MfaChallengeRecord};
 
 pub async fn run(challenge: &MfaChallengeRecord, account: &Account, method: MfaMethod) -> Result<(), ApiException> {
@@ -15,10 +15,7 @@ pub async fn run(challenge: &MfaChallengeRecord, account: &Account, method: MfaM
         return Err(MfaException::too_many_attempts());
     }
 
-    let methods = account
-        .available_mfa_methods()
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+    let methods = account.available_mfa_methods().await.or_500()?;
 
     if !methods.contains(&method) {
         return Err(MfaException::method_not_available());

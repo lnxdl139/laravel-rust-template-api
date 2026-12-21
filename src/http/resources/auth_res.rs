@@ -36,7 +36,7 @@ impl TokenResource {
 
     pub fn from_mfa_result(result: &MfaLoginResultData) -> Self {
         let mut res = Self::from_pair(&result.token_pair);
-        res.device_token = result.device_token.clone();
+        res.device_token.clone_from(&result.device_token);
         res
     }
 }

@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use laravel::config::Section;
@@ -70,9 +71,10 @@ pub async fn make_package(
 
     let mut lib_rs = format!("//! {studly} local package.\n\npub const NAME: &str = \"{kebab}\";\n");
     if package_type == "integration" {
-        lib_rs.push_str(&format!(
+        let _ = write!(
+            lib_rs,
             "\npub mod config {{\n    use laravel::config::Section;\n\n    #[derive(Debug, Clone, Section)]\n    pub struct {studly}Settings {{\n        #[env(\"{env_prefix}_BASE_URL\")]\n        pub base_url: Option<String>,\n\n        #[env(\"{env_prefix}_TOKEN\")]\n        pub token: Option<String>,\n    }}\n}}\n"
-        ));
+        );
     }
     std::fs::write(src_dir.join("lib.rs"), lib_rs)?;
 

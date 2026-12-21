@@ -20,10 +20,10 @@ impl MfaSettings {
     pub const EMAIL_OTP_DIGITS: usize = 6;
 
     pub fn challenge_ttl_minutes(&self) -> i64 {
-        (self.challenge_ttl.as_secs() / 60).max(1) as i64
+        (self.challenge_ttl.as_secs() / 60).max(1).cast_signed()
     }
 
     pub fn email_otp_ttl_minutes(&self) -> i64 {
-        (self.email_otp_ttl.as_secs() / 60).max(1) as i64
+        (self.email_otp_ttl.as_secs() / 60).max(1).cast_signed()
     }
 }

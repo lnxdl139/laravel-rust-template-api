@@ -119,7 +119,7 @@ async fn a_collection_wraps_the_list() {
 async fn a_paginated_collection_puts_pagination_in_meta() {
     let pagination = PaginationMeta::from_total(2, 10, 25);
     let (status, _, body) = decode(
-        ApiResource::collection_paginated(vec![item()], pagination)
+        ApiResource::collection_paginated(vec![item()], &pagination)
             .with_meta([("resource", json!("items"))])
             .into_response(),
     )

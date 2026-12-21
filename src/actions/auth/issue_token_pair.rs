@@ -15,8 +15,8 @@ pub async fn run(
     let cfg = laravel::config();
     let settings = cfg.section::<AuthSettings>();
     let now = laravel::now().timestamp();
-    let access_expires_at = now + (settings.access_token_ttl_minutes() as i64).minutes();
-    let refresh_expires_at = now + (settings.refresh_token_ttl_minutes() as i64).minutes();
+    let access_expires_at = now + (settings.access_token_ttl_minutes().cast_signed()).minutes();
+    let refresh_expires_at = now + (settings.refresh_token_ttl_minutes().cast_signed()).minutes();
 
     let (refresh_row, plain_refresh) = create_token_row(
         account,

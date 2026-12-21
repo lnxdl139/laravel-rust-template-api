@@ -1,7 +1,7 @@
 use crate::actions::mfa::ensure_challenge_open;
 use crate::config::mfa::MfaSettings;
 use crate::enums::MfaMethod;
-use crate::exceptions::{ApiException, MfaException};
+use crate::exceptions::{ApiException, MfaException, OrServerError};
 use crate::models::{Account, MfaChallengeRecord};
 
 pub async fn run(challenge: &mut MfaChallengeRecord, account: &Account, method: MfaMethod) -> Result<(), ApiException> {
@@ -20,12 +20,10 @@ pub async fn run(challenge: &mut MfaChallengeRecord, account: &Account, method: 
     )
     .update()
     .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
+    .or_500()?;
 
     if updated == 0 {
-        let refreshed = MfaChallengeRecord::find(id)
-            .await
-            .map_err(|_| ApiException::localized("server.error", 500))?;
+        let refreshed = MfaChallengeRecord::find(id).await.or_500()?;
         return if refreshed.is_some_and(|c| c.is_usable()) {
             Err(MfaException::too_many_attempts())
         } else {

@@ -4,6 +4,7 @@ use laravel::prelude::*;
 pub struct HandleInertiaRequests;
 
 impl inertia::Middleware for HandleInertiaRequests {
+    #[allow(clippy::unused_async_trait_impl)]
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         Ok(props! {
             name => laravel::config().app.name.clone(),

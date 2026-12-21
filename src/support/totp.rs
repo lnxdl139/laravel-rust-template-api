@@ -32,13 +32,17 @@ pub fn base32_encode(data: &[u8]) -> String {
         while bits >= 5 {
             bits -= 5;
             let idx = ((buffer >> bits) & 0x1f) as usize;
-            out.push(BASE32_ALPHABET[idx] as char);
+            if let Some(&symbol) = BASE32_ALPHABET.get(idx) {
+                out.push(symbol as char);
+            }
         }
     }
 
     if bits > 0 {
         let idx = ((buffer << (5 - bits)) & 0x1f) as usize;
-        out.push(BASE32_ALPHABET[idx] as char);
+        if let Some(&symbol) = BASE32_ALPHABET.get(idx) {
+            out.push(symbol as char);
+        }
     }
 
     out
@@ -70,17 +74,24 @@ pub fn base32_decode(encoded: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+fn dynamic_truncation(digest: &[u8]) -> u32 {
+    let Some(offset) = digest.get(19).map(|byte| (byte & 0x0f) as usize) else {
+        return 0;
+    };
+    let window: Vec<u8> = digest.iter().skip(offset).take(4).copied().collect();
+    (u32::from(window.first().copied().unwrap_or(0)) & 0x7f) << 24
+        | (u32::from(window.get(1).copied().unwrap_or(0)) << 16)
+        | (u32::from(window.get(2).copied().unwrap_or(0)) << 8)
+        | u32::from(window.get(3).copied().unwrap_or(0))
+}
+
 pub fn totp_code_at(secret: &str, timestep: u64) -> Option<String> {
     let key = base32_decode(secret)?;
     let mut mac = HmacSha1::new_from_slice(&key).ok()?;
     mac.update(&timestep.to_be_bytes());
     let digest = mac.finalize().into_bytes();
 
-    let offset = (digest[19] & 0x0f) as usize;
-    let binary = ((u32::from(digest[offset]) & 0x7f) << 24)
-        | (u32::from(digest[offset + 1]) << 16)
-        | (u32::from(digest[offset + 2]) << 8)
-        | u32::from(digest[offset + 3]);
+    let binary = dynamic_truncation(&digest);
 
     let modulo = 10_u32.pow(TOTP_DIGITS);
     Some(format!("{:06}", binary % modulo))
@@ -123,7 +134,7 @@ pub async fn verify_totp_with_replay_guard(
     };
 
     let key = format!("mfa:totp-replay:{account_type}:{account_id}:{timestep}");
-    let ttl = (TOTP_PERIOD_SECS * 3) as i64;
+    let ttl = (TOTP_PERIOD_SECS * 3).cast_signed();
     let inserted = cache::add(&key, &true, ttl.seconds()).await?;
 
     Ok(inserted)
@@ -167,7 +178,8 @@ pub fn qr_svg(uri: &str) -> String {
                 lx == 0 || lx == 6 || ly == 0 || ly == 6 || ((2..=4).contains(&lx) && (2..=4).contains(&ly))
             } else {
                 let bit_index = (y * size + x) % 256;
-                ((digest[bit_index / 8] >> (bit_index % 8)) & 1) == 1
+                let byte = digest.get(bit_index / 8).copied().unwrap_or(0);
+                ((byte >> (bit_index % 8)) & 1) == 1
             };
 
             if dark {
@@ -190,12 +202,14 @@ pub fn generate_recovery_codes() -> Vec<String> {
 
 pub fn random_token(len: usize) -> String {
     let mut rng = rand::rng();
-    (0..len)
-        .map(|_| {
-            let idx = rng.random_range(0..RECOVERY_ALPHABET.len());
-            RECOVERY_ALPHABET[idx] as char
-        })
-        .collect()
+    let mut token = String::new();
+    for _ in 0..len {
+        let idx = rng.random_range(0..RECOVERY_ALPHABET.len());
+        if let Some(&symbol) = RECOVERY_ALPHABET.get(idx) {
+            token.push(symbol as char);
+        }
+    }
+    token
 }
 
 pub fn generate_numeric_otp(digits: usize) -> String {

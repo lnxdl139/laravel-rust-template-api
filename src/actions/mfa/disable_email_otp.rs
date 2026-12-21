@@ -1,6 +1,6 @@
 use crate::enums::MfaMethod;
 use crate::events::MfaDisabledEvent;
-use crate::exceptions::{ApiException, MfaException};
+use crate::exceptions::{ApiException, MfaException, OrServerError};
 use crate::lang::Locale;
 use crate::models::Account;
 
@@ -9,10 +9,7 @@ pub async fn run(account: &mut Account, locale: Locale) -> Result<(), ApiExcepti
         return Err(MfaException::email_otp_not_enabled());
     }
 
-    account
-        .set_email_otp_enabled(false)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+    account.set_email_otp_enabled(false).await.or_500()?;
 
     MfaDisabledEvent {
         guard: account.guard(),
@@ -24,7 +21,7 @@ pub async fn run(account: &mut Account, locale: Locale) -> Result<(), ApiExcepti
     }
     .dispatch()
     .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
+    .or_500()?;
 
     Ok(())
 }

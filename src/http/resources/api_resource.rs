@@ -118,11 +118,13 @@ impl<T: Serialize> ApiResource<T> {
         Self::make(data).with_status(StatusCode::CREATED)
     }
 
+    #[must_use]
     pub fn with_status(mut self, status: StatusCode) -> Self {
         self.status = status;
         self
     }
 
+    #[must_use]
     pub fn with_meta(mut self, entries: impl IntoIterator<Item = (impl Into<String>, Value)>) -> Self {
         let mut map = match self.meta.take() {
             Some(Value::Object(m)) => m,
@@ -143,7 +145,7 @@ impl<T: Serialize> ApiResource<Vec<T>> {
         Self::make(items)
     }
 
-    pub fn collection_paginated(items: Vec<T>, pagination: PaginationMeta) -> Self {
+    pub fn collection_paginated(items: Vec<T>, pagination: &PaginationMeta) -> Self {
         Self::make(items).with_meta([("pagination", json!(pagination))])
     }
 }

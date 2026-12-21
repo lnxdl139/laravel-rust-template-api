@@ -328,7 +328,7 @@ pub async fn list_trusted_devices(manager: Authenticated<Manager>, request: Requ
         .map(|d| serialize_trusted_device(d, Some(&q)))
         .collect();
 
-    Ok(ApiResource::collection_paginated(items, PaginationMeta::from_page_meta(page.pagination)).into_response())
+    Ok(ApiResource::collection_paginated(items, &PaginationMeta::from_page_meta(page.pagination)).into_response())
 }
 
 /// Remove a trusted device for manager.

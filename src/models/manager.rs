@@ -239,6 +239,7 @@ impl ManagerFactory {
         })
     }
 
+    #[must_use]
     pub fn suspended(self) -> Self {
         self.state(|manager, _| manager.status(UserStatus::Suspended))
     }

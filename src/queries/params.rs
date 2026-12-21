@@ -121,27 +121,29 @@ fn insert_segments(map: &mut BTreeMap<String, QueryValue>, segments: &[Segment],
         return;
     }
 
-    match &rest[0] {
-        Segment::Push => {
-            let entry = map.entry(key).or_insert_with(|| QueryValue::List(Vec::new()));
-            if let QueryValue::List(list) = entry {
-                if rest.len() == 1 {
-                    list.push(QueryValue::Scalar(value));
-                } else {
-                    let mut child = BTreeMap::new();
-                    insert_segments(&mut child, &rest[1..], value);
-                    list.push(QueryValue::Map(child));
+    if let Some((next, rest_tail)) = rest.split_first() {
+        match next {
+            Segment::Push => {
+                let entry = map.entry(key).or_insert_with(|| QueryValue::List(Vec::new()));
+                if let QueryValue::List(list) = entry {
+                    if rest_tail.is_empty() {
+                        list.push(QueryValue::Scalar(value));
+                    } else {
+                        let mut child = BTreeMap::new();
+                        insert_segments(&mut child, rest_tail, value);
+                        list.push(QueryValue::Map(child));
+                    }
                 }
             }
-        }
-        Segment::Key(_) => {
-            let entry = map.entry(key).or_insert_with(|| QueryValue::Map(BTreeMap::new()));
-            if let QueryValue::Map(child_map) = entry {
-                insert_segments(child_map, rest, value);
-            } else {
-                let mut child_map = BTreeMap::new();
-                insert_segments(&mut child_map, rest, value);
-                *entry = QueryValue::Map(child_map);
+            Segment::Key(_) => {
+                let entry = map.entry(key).or_insert_with(|| QueryValue::Map(BTreeMap::new()));
+                if let QueryValue::Map(child_map) = entry {
+                    insert_segments(child_map, rest, value);
+                } else {
+                    let mut child_map = BTreeMap::new();
+                    insert_segments(&mut child_map, rest, value);
+                    *entry = QueryValue::Map(child_map);
+                }
             }
         }
     }

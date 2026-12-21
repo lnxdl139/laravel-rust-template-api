@@ -1,6 +1,6 @@
 use crate::enums::{AuthGuard, ManagerRole, UserStatus};
 use crate::events::{UserLoggedOutEverywhereEvent, UserPasswordChangedEvent};
-use crate::exceptions::{ApiException, ManagerException};
+use crate::exceptions::{ApiException, ManagerException, OrServerError};
 use crate::models::{Account, Manager};
 use crate::rules::normalize_email;
 use laravel::model::update;
@@ -51,7 +51,7 @@ pub async fn run(manager: &mut Manager, input: UpdateManagerInput) -> Result<(),
             status: next_status,
         })
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+        .or_500()?;
     } else {
         update!(manager {
             name: next_name,
@@ -61,21 +61,15 @@ pub async fn run(manager: &mut Manager, input: UpdateManagerInput) -> Result<(),
             status: next_status,
         })
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+        .or_500()?;
     }
 
     if let Some(roles) = input.roles.as_deref() {
-        manager
-            .sync_roles(roles)
-            .await
-            .map_err(|_| ApiException::localized("server.error", 500))?;
+        manager.sync_roles(roles).await.or_500()?;
     }
 
     if password_changed || suspended || email_changed {
-        Account::Manager(manager.clone())
-            .revoke_all_tokens()
-            .await
-            .map_err(|_| ApiException::localized("server.error", 500))?;
+        Account::Manager(manager.clone()).revoke_all_tokens().await.or_500()?;
     }
 
     if password_changed {
@@ -85,7 +79,7 @@ pub async fn run(manager: &mut Manager, input: UpdateManagerInput) -> Result<(),
         }
         .dispatch()
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+        .or_500()?;
     }
 
     if suspended || email_changed {
@@ -95,7 +89,7 @@ pub async fn run(manager: &mut Manager, input: UpdateManagerInput) -> Result<(),
         }
         .dispatch()
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+        .or_500()?;
     }
 
     Ok(())
@@ -107,10 +101,7 @@ async fn ensure_an_active_super_manager_remains(
     next_status: UserStatus,
     next_roles: Option<&[ManagerRole]>,
 ) -> Result<(), ApiException> {
-    let is_super = manager
-        .has_role(ManagerRole::SuperManager)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+    let is_super = manager.has_role(ManagerRole::SuperManager).await.or_500()?;
 
     if !is_super || original_status != UserStatus::Active {
         return Ok(());
@@ -123,9 +114,7 @@ async fn ensure_an_active_super_manager_remains(
         return Ok(());
     }
 
-    let others = other_active_super_manager_ids::run(manager.id)
-        .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+    let others = other_active_super_manager_ids::run(manager.id).await.or_500()?;
 
     if others.is_empty() {
         return Err(ManagerException::last_active_super_manager());

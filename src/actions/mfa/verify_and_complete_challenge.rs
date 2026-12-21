@@ -3,7 +3,7 @@ use crate::actions::mfa::{
 };
 use crate::data::MfaLoginResultData;
 use crate::enums::{AuthGuard, MfaMethod};
-use crate::exceptions::{ApiException, MfaException};
+use crate::exceptions::{ApiException, MfaException, OrServerError};
 use crate::lang::Locale;
 
 #[allow(clippy::too_many_arguments)]
@@ -21,15 +21,9 @@ pub async fn run(
     let (mut locked_challenge, mut account) = lock_challenge::run(guard, challenge_id).await?;
 
     let ok = match method {
-        MfaMethod::Totp => verify_totp_code::run(&account, code)
-            .await
-            .map_err(|_| ApiException::localized("server.error", 500))?,
-        MfaMethod::Email => verify_email_otp::run(&locked_challenge, code)
-            .await
-            .map_err(|_| ApiException::localized("server.error", 500))?,
-        MfaMethod::RecoveryCode => consume_recovery_code::run(&mut account, code, locale)
-            .await
-            .map_err(|_| ApiException::localized("server.error", 500))?,
+        MfaMethod::Totp => verify_totp_code::run(&account, code).await.or_500()?,
+        MfaMethod::Email => verify_email_otp::run(&locked_challenge, code).await.or_500()?,
+        MfaMethod::RecoveryCode => consume_recovery_code::run(&mut account, code, locale).await.or_500()?,
     };
 
     if !ok {

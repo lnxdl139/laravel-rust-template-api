@@ -5,7 +5,7 @@ use laravel::time::ToSpan;
 use crate::actions::mfa::ensure_challenge_open;
 use crate::config::mfa::MfaSettings;
 use crate::enums::{MfaMethod, QueuePriority};
-use crate::exceptions::ApiException;
+use crate::exceptions::{ApiException, OrServerError};
 use crate::lang::Locale;
 use crate::mail::EmailOtpMail;
 use crate::models::{Account, EmailOtp, MfaChallengeRecord};
@@ -24,7 +24,7 @@ pub async fn run(challenge: &MfaChallengeRecord, account: &Account, locale: Loca
         .filter(EmailOtp::mfa_challenge_id.eq(challenge.id) & EmailOtp::used_at.is_null())
         .delete()
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+        .or_500()?;
 
     let _otp = create!(EmailOtp {
         authenticatable_type: account.morph_type().to_owned(),
@@ -34,17 +34,17 @@ pub async fn run(challenge: &MfaChallengeRecord, account: &Account, locale: Loca
         expires_at: (now + ttl_minutes.minutes()).timestamp(),
     })
     .await
-    .map_err(|_| ApiException::localized("server.error", 500))?;
+    .or_500()?;
 
     mail::to(account)
         .queue(EmailOtpMail {
             locale,
             code,
-            ttl_minutes: ttl_minutes as u64,
+            ttl_minutes: u64::try_from(ttl_minutes).unwrap_or_default(),
         })
         .on_queue(QueuePriority::High.as_str())
         .await
-        .map_err(|_| ApiException::localized("server.error", 500))?;
+        .or_500()?;
 
     Ok(())
 }

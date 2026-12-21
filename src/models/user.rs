@@ -92,6 +92,7 @@ impl User {
         self.recovery_codes().len()
     }
 
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn available_mfa_methods(&self) -> laravel::Result<Vec<MfaMethod>> {
         let mut methods = Vec::new();
         if self.has_confirmed_totp() {
@@ -166,11 +167,13 @@ impl UserFactory {
         })
     }
 
+    #[must_use]
     pub fn password(self, password: impl Into<String>) -> Self {
         let p = password.into();
         self.state(move |user, _| user.password(p.clone()))
     }
 
+    #[must_use]
     pub fn suspended(self) -> Self {
         self.state(|user, _| user.status(UserStatus::Suspended))
     }

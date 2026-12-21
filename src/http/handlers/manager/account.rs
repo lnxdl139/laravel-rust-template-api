@@ -108,7 +108,7 @@ pub async fn list_sessions(manager: Authenticated<Manager>, request: Request) ->
         .map(|item| SessionResource::from_item(item, current_refresh_id))
         .collect();
 
-    Ok(ApiResource::collection_paginated(items, PaginationMeta::from_page_meta(page.pagination)).into_response())
+    Ok(ApiResource::collection_paginated(items, &PaginationMeta::from_page_meta(page.pagination)).into_response())
 }
 
 /// Revoke a specific session by ID for manager.
