@@ -48,3 +48,5 @@ mod passkey_integration;
 mod passkey_login;
 #[path = "mfa/passkey_registration.rs"]
 mod passkey_registration;
+#[path = "mfa/race_conditions.rs"]
+mod race_conditions;

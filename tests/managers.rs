@@ -40,4 +40,6 @@
 mod management;
 #[path = "managers/management_crud.rs"]
 mod management_crud;
+#[path = "managers/race_conditions.rs"]
+mod race_conditions;
 mod support;
