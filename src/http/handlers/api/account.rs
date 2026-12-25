@@ -24,6 +24,7 @@ fn api_err(err: ApiException) -> laravel::Error {
 
 /// Get the authenticated user's profile.
 #[utoipa::path(
+    tag = "User Account",
     get,
     path = "/api/account/profile",
     responses(
@@ -38,6 +39,7 @@ pub async fn show_profile(user: Authenticated<User>) -> laravel::Result<Response
 
 /// Update the authenticated user's profile (name and/or email).
 #[utoipa::path(
+    tag = "User Account",
     put,
     path = "/api/account/profile",
     request_body = crate::http::requests::UpdateUserProfileInput,
@@ -71,6 +73,7 @@ pub async fn update_profile(
 
 /// Delete the authenticated user's own account.
 #[utoipa::path(
+    tag = "User Account",
     delete,
     path = "/api/account",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -91,6 +94,7 @@ pub async fn destroy_account(
 
 /// Confirm email change using a signed link.
 #[utoipa::path(
+    tag = "User Account",
     get,
     path = "/api/account/email/confirm",
     params(
@@ -142,6 +146,7 @@ pub async fn confirm_email_change(Valid(input): Valid<ConfirmEmailChangeInput>) 
 
 /// Cancel a pending email change request.
 #[utoipa::path(
+    tag = "User Account",
     post,
     path = "/api/account/email/cancel",
     responses(
@@ -164,6 +169,7 @@ pub async fn cancel_email_change(user: Authenticated<User>) -> laravel::Result<R
 
 /// Update the authenticated user's password.
 #[utoipa::path(
+    tag = "User Account",
     put,
     path = "/api/account/password",
     request_body = crate::http::requests::UpdatePasswordInput,
@@ -191,6 +197,7 @@ pub async fn update_password(
 
 /// List active sessions for the authenticated user.
 #[utoipa::path(
+    tag = "User Account",
     get,
     path = "/api/account/sessions",
     params(
@@ -221,6 +228,7 @@ pub async fn list_sessions(user: Authenticated<User>, request: Request) -> larav
 
 /// Revoke a specific session by ID.
 #[utoipa::path(
+    tag = "User Account",
     delete,
     path = "/api/account/sessions/{session_id}",
     params(

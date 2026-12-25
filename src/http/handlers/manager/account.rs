@@ -16,6 +16,7 @@ use crate::queries::{SessionQuery, session_query_spec};
 
 /// Get the authenticated manager's profile.
 #[utoipa::path(
+    tag = "Manager Account",
     get,
     path = "/api/manager/account/profile",
     responses(
@@ -31,6 +32,7 @@ pub async fn show_profile(manager: Authenticated<Manager>) -> laravel::Result<Re
 
 /// Update the authenticated manager's profile (name only).
 #[utoipa::path(
+    tag = "Manager Account",
     put,
     path = "/api/manager/account/profile",
     request_body = crate::http::requests::UpdateManagerProfileInput,
@@ -55,6 +57,7 @@ pub async fn update_profile(
 
 /// Update the authenticated manager's password.
 #[utoipa::path(
+    tag = "Manager Account",
     put,
     path = "/api/manager/account/password",
     request_body = crate::http::requests::UpdatePasswordInput,
@@ -83,6 +86,7 @@ pub async fn update_password(
 
 /// List active sessions for the authenticated manager.
 #[utoipa::path(
+    tag = "Manager Account",
     get,
     path = "/api/manager/account/sessions",
     params(
@@ -113,6 +117,7 @@ pub async fn list_sessions(manager: Authenticated<Manager>, request: Request) ->
 
 /// Revoke a specific session by ID for manager.
 #[utoipa::path(
+    tag = "Manager Account",
     delete,
     path = "/api/manager/account/sessions/{session_id}",
     params(

@@ -22,6 +22,7 @@ fn api_err(err: ApiException) -> laravel::Error {
 
 /// Register a new user account.
 #[utoipa::path(
+    tag = "User Auth",
     post,
     path = "/api/auth/register",
     request_body = crate::http::requests::RegisterInput,
@@ -60,6 +61,7 @@ pub async fn register(input: ValidRequest<RegisterInput>) -> laravel::Result<Res
 
 /// Authenticate a user with email and password.
 #[utoipa::path(
+    tag = "User Auth",
     post,
     path = "/api/auth/login",
     request_body = crate::http::requests::LoginInput,
@@ -103,6 +105,7 @@ pub async fn login(input: ValidRequest<LoginInput>) -> laravel::Result<Response>
 
 /// Refresh access and refresh tokens.
 #[utoipa::path(
+    tag = "User Auth",
     post,
     path = "/api/auth/refresh",
     responses(
@@ -132,6 +135,7 @@ pub async fn refresh(request: Request) -> laravel::Result<Response> {
 
 /// Logout the current user (revoke current session).
 #[utoipa::path(
+    tag = "User Auth",
     post,
     path = "/api/auth/logout",
     responses(
@@ -151,6 +155,7 @@ pub async fn logout(user: Authenticated<User>, request: Request) -> laravel::Res
 
 /// Logout the current user from all devices (revoke all sessions).
 #[utoipa::path(
+    tag = "User Auth",
     post,
     path = "/api/auth/logout-all",
     responses(
@@ -168,6 +173,7 @@ pub async fn logout_all(user: Authenticated<User>) -> laravel::Result<Response> 
 
 /// Verify user's email address using a signed link.
 #[utoipa::path(
+    tag = "User Auth",
     get,
     path = "/api/auth/email/verify",
     params(
@@ -217,6 +223,7 @@ pub async fn verify_email(Valid(input): Valid<VerifyEmailInput>) -> laravel::Res
 
 /// Resend email verification link to the authenticated user.
 #[utoipa::path(
+    tag = "User Auth",
     post,
     path = "/api/auth/email/resend",
     responses(
@@ -236,6 +243,7 @@ pub async fn resend_verification(user: Authenticated<User>, request: Request) ->
 
 /// Request a password reset link for the given email.
 #[utoipa::path(
+    tag = "User Auth",
     post,
     path = "/api/auth/password/forgot",
     request_body = crate::http::requests::ForgotPasswordInput,
@@ -253,6 +261,7 @@ pub async fn forgot_password(input: ValidRequest<ForgotPasswordInput>) -> larave
 
 /// Reset user password using a token (from the email link).
 #[utoipa::path(
+    tag = "User Auth",
     post,
     path = "/api/auth/password/reset",
     request_body = crate::http::requests::ResetPasswordInput,

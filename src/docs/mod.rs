@@ -95,6 +95,17 @@ use utoipa_scalar::Servable;
         crate::http::handlers::manager::managers::update,
         crate::http::handlers::manager::managers::destroy,
     ),
+    tags(
+        (name = "System", description = "Service health and status"),
+        (name = "User Auth", description = "User authentication and email verification"),
+        (name = "User MFA", description = "User multi-factor authentication"),
+        (name = "User Account", description = "Authenticated user profile, password, sessions, and account deletion"),
+        (name = "Manager Auth", description = "Manager authentication and email verification"),
+        (name = "Manager MFA", description = "Manager multi-factor authentication"),
+        (name = "Manager Account", description = "Authenticated manager profile, password, and sessions"),
+        (name = "Manager Users", description = "Manager management of user accounts"),
+        (name = "Manager Managers", description = "Manager management of manager accounts"),
+    ),
     components(schemas(
         crate::docs::ErrorEnvelope,
         crate::docs::HealthResponse,

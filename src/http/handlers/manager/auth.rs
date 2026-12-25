@@ -22,6 +22,7 @@ fn api_err(err: ApiException) -> laravel::Error {
 
 /// Authenticate a manager with email and password.
 #[utoipa::path(
+    tag = "Manager Auth",
     post,
     path = "/api/manager/auth/login",
     request_body = crate::http::requests::LoginInput,
@@ -64,6 +65,7 @@ pub async fn login(input: ValidRequest<LoginInput>) -> laravel::Result<Response>
 
 /// Refresh access and refresh tokens for manager.
 #[utoipa::path(
+    tag = "Manager Auth",
     post,
     path = "/api/manager/auth/refresh",
     responses(
@@ -92,6 +94,7 @@ pub async fn refresh(request: Request) -> laravel::Result<Response> {
 
 /// Logout the current manager (revoke current session).
 #[utoipa::path(
+    tag = "Manager Auth",
     post,
     path = "/api/manager/auth/logout",
     responses(
@@ -111,6 +114,7 @@ pub async fn logout(manager: Authenticated<Manager>, request: Request) -> larave
 
 /// Logout the current manager from all devices (revoke all sessions).
 #[utoipa::path(
+    tag = "Manager Auth",
     post,
     path = "/api/manager/auth/logout-all",
     responses(
@@ -128,6 +132,7 @@ pub async fn logout_all(manager: Authenticated<Manager>) -> laravel::Result<Resp
 
 /// Request a password reset link for manager.
 #[utoipa::path(
+    tag = "Manager Auth",
     post,
     path = "/api/manager/auth/password/forgot",
     request_body = crate::http::requests::ForgotPasswordInput,
@@ -145,6 +150,7 @@ pub async fn forgot_password(input: ValidRequest<ForgotPasswordInput>) -> larave
 
 /// Reset manager password using a token (from the email link).
 #[utoipa::path(
+    tag = "Manager Auth",
     post,
     path = "/api/manager/auth/password/reset",
     request_body = crate::http::requests::ResetPasswordInput,

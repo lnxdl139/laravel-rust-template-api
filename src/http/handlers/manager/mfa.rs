@@ -26,6 +26,7 @@ fn api_err(err: ApiException) -> laravel::Error {
 
 /// Send email OTP code for manager MFA challenge.
 #[utoipa::path(
+    tag = "Manager MFA",
     post,
     path = "/api/manager/mfa/email/send",
     request_body = crate::http::requests::MfaChallengeInput,
@@ -53,6 +54,7 @@ pub async fn send_email_code(input: ValidRequest<MfaChallengeInput>) -> laravel:
 
 /// Verify MFA challenge for manager (TOTP, email OTP, or recovery code).
 #[utoipa::path(
+    tag = "Manager MFA",
     post,
     path = "/api/manager/mfa/verify",
     request_body = crate::http::requests::VerifyMfaChallengeInput,
@@ -105,6 +107,7 @@ pub async fn verify_challenge(input: ValidRequest<VerifyMfaChallengeInput>) -> l
 
 /// Get current MFA status for the authenticated manager.
 #[utoipa::path(
+    tag = "Manager MFA",
     get,
     path = "/api/manager/mfa/status",
     responses(
@@ -121,6 +124,7 @@ pub async fn status(manager: Authenticated<Manager>) -> laravel::Result<Response
 
 /// Initiate TOTP setup for manager (returns secret and QR code).
 #[utoipa::path(
+    tag = "Manager MFA",
     post,
     path = "/api/manager/mfa/totp",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -144,6 +148,7 @@ pub async fn store_totp(
 
 /// Confirm TOTP setup for manager with a code, returns recovery codes.
 #[utoipa::path(
+    tag = "Manager MFA",
     post,
     path = "/api/manager/mfa/totp/confirm",
     request_body = crate::http::requests::ConfirmTotpInput,
@@ -179,6 +184,7 @@ pub async fn confirm_totp(
 
 /// Disable TOTP for the authenticated manager.
 #[utoipa::path(
+    tag = "Manager MFA",
     delete,
     path = "/api/manager/mfa/totp",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -207,6 +213,7 @@ pub async fn destroy_totp(
 
 /// Enable email OTP for the authenticated manager.
 #[utoipa::path(
+    tag = "Manager MFA",
     post,
     path = "/api/manager/mfa/email",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -235,6 +242,7 @@ pub async fn store_email_otp(
 
 /// Disable email OTP for the authenticated manager.
 #[utoipa::path(
+    tag = "Manager MFA",
     delete,
     path = "/api/manager/mfa/email",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -263,6 +271,7 @@ pub async fn destroy_email_otp(
 
 /// Get the count of remaining recovery codes for manager.
 #[utoipa::path(
+    tag = "Manager MFA",
     get,
     path = "/api/manager/mfa/recovery-codes",
     responses(
@@ -280,6 +289,7 @@ pub async fn show_recovery_codes(manager: Authenticated<Manager>) -> laravel::Re
 
 /// Regenerate recovery codes for manager (invalidates old ones).
 #[utoipa::path(
+    tag = "Manager MFA",
     post,
     path = "/api/manager/mfa/recovery-codes/regenerate",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -306,6 +316,7 @@ pub async fn regenerate_recovery_codes(
 
 /// List trusted devices for the authenticated manager.
 #[utoipa::path(
+    tag = "Manager MFA",
     get,
     path = "/api/manager/mfa/trusted-devices",
     params(
@@ -333,6 +344,7 @@ pub async fn list_trusted_devices(manager: Authenticated<Manager>, request: Requ
 
 /// Remove a trusted device for manager.
 #[utoipa::path(
+    tag = "Manager MFA",
     delete,
     path = "/api/manager/mfa/trusted-devices/{device_id}",
     params(

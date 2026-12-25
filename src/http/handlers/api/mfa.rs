@@ -26,6 +26,7 @@ fn api_err(err: ApiException) -> laravel::Error {
 
 /// Send email OTP code for MFA challenge.
 #[utoipa::path(
+    tag = "User MFA",
     post,
     path = "/api/mfa/email/send",
     request_body = crate::http::requests::MfaChallengeInput,
@@ -53,6 +54,7 @@ pub async fn send_email_code(input: ValidRequest<MfaChallengeInput>) -> laravel:
 
 /// Verify MFA challenge (TOTP, email OTP, or recovery code) and complete login.
 #[utoipa::path(
+    tag = "User MFA",
     post,
     path = "/api/mfa/verify",
     request_body = crate::http::requests::VerifyMfaChallengeInput,
@@ -104,6 +106,7 @@ pub async fn verify_challenge(input: ValidRequest<VerifyMfaChallengeInput>) -> l
 
 /// Get current MFA status for the authenticated user.
 #[utoipa::path(
+    tag = "User MFA",
     get,
     path = "/api/mfa/status",
     responses(
@@ -120,6 +123,7 @@ pub async fn status(user: Authenticated<User>) -> laravel::Result<Response> {
 
 /// Initiate TOTP setup (returns secret and QR code).
 #[utoipa::path(
+    tag = "User MFA",
     post,
     path = "/api/mfa/totp",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -143,6 +147,7 @@ pub async fn store_totp(
 
 /// Confirm TOTP setup with a code, returns recovery codes.
 #[utoipa::path(
+    tag = "User MFA",
     post,
     path = "/api/mfa/totp/confirm",
     request_body = crate::http::requests::ConfirmTotpInput,
@@ -178,6 +183,7 @@ pub async fn confirm_totp(
 
 /// Disable TOTP for the authenticated user.
 #[utoipa::path(
+    tag = "User MFA",
     delete,
     path = "/api/mfa/totp",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -206,6 +212,7 @@ pub async fn destroy_totp(
 
 /// Enable email OTP for the authenticated user.
 #[utoipa::path(
+    tag = "User MFA",
     post,
     path = "/api/mfa/email",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -234,6 +241,7 @@ pub async fn store_email_otp(
 
 /// Disable email OTP for the authenticated user.
 #[utoipa::path(
+    tag = "User MFA",
     delete,
     path = "/api/mfa/email",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -262,6 +270,7 @@ pub async fn destroy_email_otp(
 
 /// Get the count of remaining recovery codes.
 #[utoipa::path(
+    tag = "User MFA",
     get,
     path = "/api/mfa/recovery-codes",
     responses(
@@ -279,6 +288,7 @@ pub async fn show_recovery_codes(user: Authenticated<User>) -> laravel::Result<R
 
 /// Regenerate recovery codes (invalidates old ones).
 #[utoipa::path(
+    tag = "User MFA",
     post,
     path = "/api/mfa/recovery-codes/regenerate",
     request_body = crate::http::requests::ConfirmPasswordInput,
@@ -305,6 +315,7 @@ pub async fn regenerate_recovery_codes(
 
 /// List trusted devices for the authenticated user.
 #[utoipa::path(
+    tag = "User MFA",
     get,
     path = "/api/mfa/trusted-devices",
     params(
@@ -332,6 +343,7 @@ pub async fn list_trusted_devices(user: Authenticated<User>, request: Request) -
 
 /// Remove a trusted device.
 #[utoipa::path(
+    tag = "User MFA",
     delete,
     path = "/api/mfa/trusted-devices/{device_id}",
     params(

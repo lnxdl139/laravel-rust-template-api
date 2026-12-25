@@ -26,6 +26,7 @@ fn parse_status(raw: Option<&str>) -> UserStatus {
 
 /// List users (manager only).
 #[utoipa::path(
+    tag = "Manager Users",
     get,
     path = "/api/manager/users",
     params(
@@ -55,6 +56,7 @@ pub async fn index(actor: Authenticated<Manager>, request: Request) -> laravel::
 
 /// Get a specific user by ID (manager only).
 #[utoipa::path(
+    tag = "Manager Users",
     get,
     path = "/api/manager/users/{user_id}",
     params(
@@ -86,6 +88,7 @@ pub async fn show(
 
 /// Create a new user (manager only).
 #[utoipa::path(
+    tag = "Manager Users",
     post,
     path = "/api/manager/users",
     request_body = crate::http::requests::StoreUserInput,
@@ -115,6 +118,7 @@ pub async fn store(actor: Authenticated<Manager>, input: ValidRequest<StoreUserI
 
 /// Update a user (manager only).
 #[utoipa::path(
+    tag = "Manager Users",
     put,
     path = "/api/manager/users/{user_id}",
     params(
@@ -156,6 +160,7 @@ pub async fn update(
 
 /// Delete a user (manager only).
 #[utoipa::path(
+    tag = "Manager Users",
     delete,
     path = "/api/manager/users/{user_id}",
     params(

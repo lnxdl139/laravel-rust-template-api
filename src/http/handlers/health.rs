@@ -6,6 +6,7 @@ use crate::docs::HealthResponse;
 
 /// Health check for database, cache, and storage.
 #[utoipa::path(
+    tag = "System",
     get,
     path = "/health",
     responses(

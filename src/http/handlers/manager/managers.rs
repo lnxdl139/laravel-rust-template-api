@@ -39,6 +39,7 @@ fn parse_roles(raw: &[String]) -> Vec<ManagerRole> {
 
 /// List managers (manager only).
 #[utoipa::path(
+    tag = "Manager Managers",
     get,
     path = "/api/manager/managers",
     params(
@@ -73,6 +74,7 @@ pub async fn index(actor: Authenticated<Manager>, request: Request) -> laravel::
 
 /// Get a specific manager by ID (manager only).
 #[utoipa::path(
+    tag = "Manager Managers",
     get,
     path = "/api/manager/managers/{manager_id}",
     params(
@@ -120,6 +122,7 @@ pub async fn show(
 
 /// Create a new manager (manager only).
 #[utoipa::path(
+    tag = "Manager Managers",
     post,
     path = "/api/manager/managers",
     request_body = crate::http::requests::StoreManagerInput,
@@ -150,6 +153,7 @@ pub async fn store(actor: Authenticated<Manager>, input: ValidRequest<StoreManag
 
 /// Update a manager (manager only).
 #[utoipa::path(
+    tag = "Manager Managers",
     put,
     path = "/api/manager/managers/{manager_id}",
     params(
@@ -214,6 +218,7 @@ pub async fn update(
 
 /// Delete a manager (manager only).
 #[utoipa::path(
+    tag = "Manager Managers",
     delete,
     path = "/api/manager/managers/{manager_id}",
     params(
